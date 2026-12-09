@@ -1,0 +1,7 @@
+# keifu-wt (piplupflipper/keifu の keifu-wt ブランチ。trasta298/keifu の個人 fork) の設定。
+# upstream の keifu も同じファイルを読むが、知らない節は無視するので同居できる。
+
+[worktree]
+# Ctrl+o で選択ブランチの worktree を開くコマンド。
+# herdr / tmux の振り分けと gwq add は ~/.local/bin/keifu-open が持つ。
+open_command = ["keifu-open"]

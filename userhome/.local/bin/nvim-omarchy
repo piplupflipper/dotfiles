@@ -1,0 +1,14 @@
+#!/bin/bash
+#
+# Omarchy 標準の nvim 設定 (LazyVim) で nvim を起動する。
+# Omarchy では dotfiles.sh link が ~/.config/nvim を ~/.config/nvim-omarchy へ退避するので
+# (scripts/lib/link.sh の stash_omarchy_nvim)、NVIM_APPNAME で切り替えて開く。
+#
+set -eu
+
+appname=nvim-omarchy
+if [ ! -d "${XDG_CONFIG_HOME:-$HOME/.config}/$appname" ]; then
+    echo "nvim-omarchy: ${XDG_CONFIG_HOME:-$HOME/.config}/$appname がありません (Omarchy で dotfiles.sh link を実行すると作られます)" >&2
+    exit 1
+fi
+NVIM_APPNAME=$appname exec nvim "$@"

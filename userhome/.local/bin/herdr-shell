@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# herdr の pane 用シェル。bash 経由で fish を起動する (fish はログインシェルにしない)。
+#
+# この dotfiles は「fish をログインシェルにはせず、PATH 等は bash 側で用意し、
+# bash から fish を起動する」方針 (config.common.fish 冒頭コメント参照)。
+# herdr でも同じ起動チェイン (bash → fish) を再現するためのラッパー。
+#
+# herdr の default_shell はパス単体しか受け付けず、引数も ~ 展開も不可なので、
+# 「bash 経由で fish を非ログイン起動する」処理をここに寄せている。
+# PATH 等の環境は herdr サーバ起動時の bash ログインで確立済みのものを継承する
+# (~/.bashrc は非対話時に早期 return するため、ここで再読込しても意味がない)。
+#
+# fish が無い環境では素の bash (tty 接続なので対話モード) にフォールバックする。
+if command -v fish >/dev/null 2>&1; then
+    exec fish
+fi
+exec bash

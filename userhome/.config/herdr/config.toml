@@ -1,0 +1,227 @@
+# herdr (terminal workspace manager for AI coding agents) の設定
+# https://github.com/ogulcancelik/herdr
+# Windows Terminal 固有の Alt+角括弧設定は同じディレクトリの README.md を参照。
+#
+# Windows Terminal → WSL → SSH 経由の利用で体感が重くなる問題への対策 (2026-07-02 調査):
+# - mouse_capture: 全マウス移動追跡 (1003 モード) のイベント洪水を疑い false を
+#   試したが体感が変わらなかったため true に戻した (2026-07-04)。
+#   重さの本命は upstream の未解決バグ (エージェント動作中のカーソルフリッカー
+#   https://github.com/ogulcancelik/herdr/issues/930) とみて経過観察中。
+# - redraw_on_focus_gained: フォーカス復帰のたびの全画面再描画によるチラつきを抑える。
+#
+# 設定変更は再アタッチだけでは反映されない (server が設定・セッションを保持するため)。
+# `herdr server reload-config` か、`herdr server stop` → 再起動で反映すること
+# (再アタッチしただけでは古い設定/状態のまま動き続ける)。
+
+# 初回セットアップ (onboarding) 画面を出さない。未設定だと毎回表示され、
+# その画面では prefix が効かず q で抜ける挙動になる。
+onboarding = false
+
+[ui]
+mouse_capture = true
+redraw_on_focus_gained = false
+# カーソルは Windows Terminal 自身に描かせる (試験中、2026-09-15)。
+# 既定の "auto" は WSL 上で herdr がカーソル位置のセルを色反転して描き、pane から来る
+# DECSCUSR (カーソル形状) を使わない。nvim のインサート (棒) とノーマル (ブロック) が
+# 同じブロックになり区別できないため "native" にする (https://github.com/herdrdev/herdr/issues/3692)。
+# 代償として、エージェントの出力中にカーソルがちらつく可能性がある
+# (https://github.com/herdrdev/herdr/issues/930, https://github.com/herdrdev/herdr/issues/3280)。
+# WSL 以外 (Linux サーバ / macOS) では "auto" も native になるため挙動は変わらない。
+host_cursor = "native"
+
+# sidebar 下段 (Agents 一覧) の行レイアウト。
+# 0.7.4 で行レイアウトが設定可能になり (それ以前はハードコード)、0.8.2 の既定は
+#   rows = [["state_icon", "workspace", "tab"], ["agent"]]
+# で 1 行目に workspace 名と tab 名が同居する。sidebar 幅 18 桁では
+# state_icon + workspace + 区切りで 6 桁前後を使い、残り 12 桁ほどしか tab に回らない。
+# 日本語のタブ名は 1 文字 2 桁なので prefix+, で付けた名前が途中で切れてしまう。
+# Agents 一覧は既定で space ごとにグループ化される (ui.agent_panel_sort = "spaces") ため
+# 各行の workspace は重複情報である。これを落として tab に幅を明け渡す。
+#
+# tab は既定で muted 扱いになり、色 (catppuccin の overlay0 相当) に加えて
+# dim (SGR 2) が乗る。Windows Terminal は dim を背景とのブレンドで描くため、
+# 透過したように薄く沈む。加えて色そのもののコントラストも足りない。
+# sidebar_bg (#181825) に対する比は overlay0 (#6c7086) が 3.59:1 で、
+# WCAG AA の本文基準 4.5:1 を下回る。dim を外しただけでは読めるようにならない。
+# tab はこの一覧の主たる識別子なので、テーマの本文色 (#cdd6f4、12.14:1) を直接指定する。
+# トークンを { token, fg, bold, dim } の表で書くと、書かなかった項目は文脈上の
+# 既定のまま残る。fg は #RGB / #RRGGBB のみで、色名 (cyan 等) は受け付けない。
+#
+# 既知の未解決 issue: herdrdev/herdr#2692 (dark テーマ + Windows Terminal で
+# sidebar のタブ名とエージェント名がほぼ読めない)。同 issue の回避策は
+# [theme.custom] の overlay0 / overlay1 を明るくするもので、そちらは UI 全体の
+# muted 色が動く。ここでは影響範囲を Agents 行の tab だけに閉じている。
+#
+# theme.custom で実在するキー (0.8.2 で config check が通るもの):
+#   text / subtext0 / overlay0 / overlay1 / surface0 / surface1 /
+#   panel_bg / sidebar_bg / active_row_bg / selection_bg / accent /
+#   mauve / green / yellow / red / blue / teal / peach
+# base / mantle / crust / subtext1 / overlay2 / surface2 は不正キー。
+# 公式 config reference が挙げる overlay と subtext も 0.8.2 には無い。
+[ui.sidebar.agents]
+rows = [
+  [
+    "state_icon",
+    { token = "tab", fg = "#cdd6f4", bold = true, dim = false },
+  ],
+  [
+    "agent",
+  ],
+]
+
+[terminal]
+# pane のシェルを bash 経由で fish にする (fish はログインシェルにはしない)。
+# 実体は ~/.local/bin/herdr-shell (bash → exec fish) のラッパースクリプト。
+# default_shell はパス単体のみ・~ 展開なし・引数不可なので、PATH 上のバレ名で指定する
+# (herdr サーバの PATH に ~/.local/bin が含まれるため search_path で解決される)。
+# shell_mode = "non_login" は必須: login/auto だと herdr は default_shell を無視して
+# 既定のログインシェルを起動してしまい、このラッパーが使われない。
+default_shell = "herdr-shell"
+shell_mode = "non_login"
+
+# ~/.tmux.conf のキーバインドを herdr に反映したもの。
+# prefix は tmux と同じ ctrl+b (herdr デフォルトのまま)。
+#
+# tmux にあって herdr 0.7.3 ではキーバインド化できないもの:
+# - prefix < > : swap-window (タブの並び順を ±1 入替、~/.tmux.conf の bind -r < / >) 相当。
+#   herdr にタブ並び替えのロジック (内部関数 move_tab) は存在するが、socket API/UI
+#   からしか呼べない。[keys] の設定フィールドも `herdr tab` / `herdr api` の CLI verb も
+#   無いため、キーには割り当てられない。upstream で公開されるのを待つ。
+# - copy-mode vi の v (選択開始) → herdr は edit_scrollback でエディタに委譲する設計。
+#
+# 参考: join-pane (ペインを別ウィンドウへ移動、tmux prefix J) は herdr 0.7.3 では
+#   `herdr pane move <pane_id> --new-tab` 等の CLI で可能 (現状バインドはしていない。
+#   [[keys.command]] のカスタムコマンドで割り当て可)。
+[keys]
+# ペイン移動 (tmux の bind -n M-h/j/k/l 相当) は alt+hjkl のままだが、
+# focus_pane_left/down/up/right には割り当てない。
+# それらに直接割り当てると herdr のクライアント層がキーを食い切ってしまい、
+# pane 内の nvim には一切届かないため (= nvim の分割移動が herdr 内で不可能になる)。
+# 代わりにファイル末尾の [[keys.command]] から ~/.local/bin/herdr-pane-nav を呼び、
+# 「pane の前面が vim ならキーを pane に転送、それ以外は herdr のペインフォーカス移動」
+# という tmux の is_vim スマートバインド相当の振り分けを行う。詳細はそちらのコメント参照。
+
+# ペイン位置の入れ替え: tmux の swap-pane 相当。
+# focus_pane が alt+hjkl (フォーカス移動) なのに対し、こちらは prefix+shift+HJKL で
+# 「掴んで動かす」= その方向の隣ペインと位置を入れ替える (大文字 HJKL = 移動の慣習、
+# focus は alt 直接押しなのでモードが違い衝突しない)。
+# swap_pane_* は herdr の正規キーバインド (バイナリの config 診断テーブル
+# keys.swap_pane_left/down/up/right で確認、0.7.3)。既定は未割り当てのため
+# --default-config のコメントには現れないが、指定すれば有効。
+swap_pane_left = "prefix+shift+h"
+swap_pane_down = "prefix+shift+j"
+swap_pane_up = "prefix+shift+k"
+swap_pane_right = "prefix+shift+l"
+
+# ウィンドウ (herdr ではタブ) 切替: tmux の bind -n M-H / M-L 相当
+previous_tab = "alt+shift+h"
+next_tab = "alt+shift+l"
+
+# workspace 切替: タブの左右 (alt+shift+h/l) と直交する上下移動。
+# sidebar 上でも workspace は縦に並ぶため、j = 次、k = 前とする。
+previous_workspace = "alt+shift+k"
+next_workspace = "alt+shift+j"
+
+# sidebar のエージェント切替: [ = 前、] = 次。
+# alt+角括弧は CSI/OSC の開始列と衝突する端末があるため、ctrl+alt も併設する。
+previous_agent = ["alt+[", "ctrl+alt+["]
+next_agent = ["alt+]", "ctrl+alt+]"]
+
+# ウィンドウ (タブ) リネーム: tmux の prefix , (rename-window) 相当
+rename_tab = "prefix+comma"
+
+# ペイン分割: tmux の prefix % (左右) / prefix " (上下) 相当。
+# percent / double_quote は herdr の正規キートークン (src/config/keybinds.rs で
+# %/" に対応。0.7.1/0.7.3 で同一)。docs の記号名リストは例示で網羅ではない。
+# herdr の split_vertical = 左右分割 (Right)、split_horizontal = 上下分割 (Down)。
+split_vertical = "prefix+percent"
+split_horizontal = "prefix+double_quote"
+
+# 設定リロード: tmux の prefix r 相当。
+# herdr デフォルトでは prefix+r = resize_mode なので、玉突きで shift+r へ退避
+# (herdr デフォルトの reload_config が prefix+shift+r)。
+reload_config = "prefix+r"
+resize_mode = "prefix+shift+r"
+
+# スクロールバック履歴をエディタ ($EDITOR = nvim) で開く: tmux の prefix C-p
+# (capture-pane → nvim popup) 相当の herdr 組み込み機能。
+edit_scrollback = "prefix+ctrl+p"
+
+# --- ここから下は [keys] ではなく [[keys.command]] (TOML の配列テーブル) ---
+# 注意: [[keys.command]] を書いた後に素の key = value を並べると、それは [keys] ではなく
+# 直前の [[keys.command]] 要素の中身になってしまう。よって [[keys.command]] 群は
+# [keys] のスカラー設定を全部書き終えたあと (= このファイルの末尾) に置くこと。
+
+# ペイン移動 (alt+hjkl): tmux の
+#   bind-key -n 'M-h' if-shell "$is_vim" 'send-keys M-h' 'select-pane -L'
+# と同じ二段構えを herdr で再現する。判定と振り分けの実体は ~/.local/bin/herdr-pane-nav
+# (herdr pane process-info の foreground_processes に vim/nvim が居るかで
+#  herdr pane send-keys / herdr pane focus を選ぶ)。
+#
+# type = "shell" は /bin/sh -lc "<command>" で detached 実行され (src/platform/linux.rs の
+# detached_custom_command_process_platform)、HERDR_SOCKET_PATH / HERDR_BIN_PATH /
+# HERDR_ACTIVE_WORKSPACE_ID / HERDR_ACTIVE_TAB_ID / HERDR_ACTIVE_PANE_ID /
+# HERDR_ACTIVE_PANE_CWD が環境変数で渡る。
+# command には ~ 展開が無いので $HOME で書く (sh 経由なので変数展開はされる)。
+# description はキーバインドヘルプ (prefix+?) で既定の 'custom command' の代わりに出る。
+[[keys.command]]
+key = "alt+h"
+type = "shell"
+command = "$HOME/.local/bin/herdr-pane-nav left"
+description = "左のペインへフォーカス移動 (pane 内が vim ならキーを転送)"
+
+[[keys.command]]
+key = "alt+j"
+type = "shell"
+command = "$HOME/.local/bin/herdr-pane-nav down"
+description = "下のペインへフォーカス移動 (pane 内が vim ならキーを転送)"
+
+[[keys.command]]
+key = "alt+k"
+type = "shell"
+command = "$HOME/.local/bin/herdr-pane-nav up"
+description = "上のペインへフォーカス移動 (pane 内が vim ならキーを転送)"
+
+[[keys.command]]
+key = "alt+l"
+type = "shell"
+command = "$HOME/.local/bin/herdr-pane-nav right"
+description = "右のペインへフォーカス移動 (pane 内が vim ならキーを転送)"
+
+# focused window (herdr では現在のタブ) を隣の workspace へ移動する。
+# 通常の workspace 移動 (alt+shift+j/k) に prefix を足すと「window を掴んで移動」。
+# herdr 0.7.3 の tab.move は同一 workspace 内の並び替え専用なので、ヘルパーが
+# layout.export と pane.move を組み合わせ、live pane と分割レイアウトを維持して移す。
+# workspace が1つだけなら、window名の新規workspaceを作成して移す。
+[[keys.command]]
+key = "prefix+alt+j"
+type = "shell"
+command = "$HOME/.local/bin/herdr-tab-move-workspace next"
+description = "現在のウィンドウを次の workspace へ移動 (無ければ作成)"
+
+[[keys.command]]
+key = "prefix+alt+k"
+type = "shell"
+command = "$HOME/.local/bin/herdr-tab-move-workspace previous"
+description = "現在のウィンドウを前の workspace へ移動 (無ければ作成)"
+
+# workspace が既に複数あっても、focused windowを明示的に新規workspaceへ切り出す。
+# prefix+shift+n (空のworkspaceを作成) に対し、prefix+alt+nは現在のwindowを伴う。
+[[keys.command]]
+key = "prefix+alt+n"
+type = "shell"
+command = "$HOME/.local/bin/herdr-tab-move-workspace new"
+description = "現在のウィンドウを新しい workspace へ移動"
+
+# pane だけを切り離して移す操作は Shift 付きの補助キーとして残す。
+[[keys.command]]
+key = "prefix+alt+shift+j"
+type = "shell"
+command = "$HOME/.local/bin/herdr-pane-move-workspace next"
+description = "現在のペインだけを次の workspace へ新規タブとして移動"
+
+[[keys.command]]
+key = "prefix+alt+shift+k"
+type = "shell"
+command = "$HOME/.local/bin/herdr-pane-move-workspace previous"
+description = "現在のペインだけを前の workspace へ新規タブとして移動"

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# ratewatch と btop を 1 画面に並べて常時表示する tmux セッションを開く。
+#
+# 上段に ratewatch、下段に btop を置く。
+# 上段の行数は ratewatch の表示 (軸の日付 1 行 + アカウント数 + 凡例 1 行) に合わせ、
+# ~/.config/ratewatch/config.toml の [[account]] の数から決める。
+# btop はプロセス一覧を出さず cpu / mem / net だけを 5 秒間隔で描くので負荷が小さい
+# (2026-10-09 の実測: 60 秒で CPU 時間 0.10 秒。既定の 4 box・2 秒間隔は 0.66 秒)。
+# btop の設定は ~/.cache/ratedash/btop/ に分離し、~/.config/btop/btop.conf は書き換えない。
+# 背景は ratewatch に合わせて塗らない (theme_background = False)。
+#
+# btop は cpu / mem / net の構成で 60 列 x 24 行を要求するので、端末は
+# 「上段の行数 + 境界 1 行 + 24 行」以上で開く (4 アカウントなら 31 行)。
+# 足りないと btop が "Terminal size too small" を出す。
+#
+# 使い方:
+#   ratedash                      # セッション ratedash を作って attach (あれば attach だけ)
+#   ssh -t <host> ratedash        # Windows Terminal などから直接開く (-t が要る)
+#   tmux の中で ratedash          # 今いるセッションに window "ratedash" を足す
+#
+# 環境変数:
+#   RATEDASH_SESSION           セッション名 (既定: ratedash)
+#   RATEDASH_RATEWATCH_LINES   上段の行数 (既定: ratewatch のアカウント数 + 2)
+#   RATEDASH_BTOP_UPDATE_MS    btop の更新間隔 ms (既定: 5000)
+
+set -euo pipefail
+
+session=${RATEDASH_SESSION:-ratedash}
+rw_config=${XDG_CONFIG_HOME:-$HOME/.config}/ratewatch/config.toml
+if [ -r "$rw_config" ]; then
+    accounts=$(grep -c '^\[\[account\]\]' "$rw_config" || true)
+else
+    accounts=3  # 設定ファイルが無いとき ratewatch は ~/.claude、~/.codex、cursor の最大 3 つを読む
+fi
+rw_lines=${RATEDASH_RATEWATCH_LINES:-$(( accounts + 2 ))}
+update_ms=${RATEDASH_BTOP_UPDATE_MS:-5000}
+cfg_dir=${XDG_CACHE_HOME:-$HOME/.cache}/ratedash
+
+for cmd in tmux ratewatch btop; do
+    command -v "$cmd" >/dev/null || { echo "ratedash: $cmd が見つかりません" >&2; exit 1; }
+done
+
+mkdir -p "$cfg_dir/btop"
+# btop は終了時に設定を書き戻すので、初回だけ雛形を置く
+if [ ! -f "$cfg_dir/btop/btop.conf" ]; then
+    cat > "$cfg_dir/btop/btop.conf" <<'CONF'
+shown_boxes = "cpu mem net"
+update_ms = 5000
+theme_background = False
+CONF
+fi
+
+btop_cmd="env XDG_CONFIG_HOME=$(printf %q "$cfg_dir") btop -u $update_ms"
+
+# window を btop で作り、その上に ratewatch の pane を rw_lines 行で足す。
+# tmux は window のリサイズで pane を比例配分するので、上段が伸び縮みしないよう
+# window 単位のフックで rw_lines 行に戻す (同じセッションの他の window には触らない)。
+make_window() {
+    local target=$1 top
+    top=$(tmux split-window -v -b -l "$rw_lines" -t "$target" -P -F '#{pane_id}' ratewatch)
+    tmux set-hook -w -t "$target" window-resized "resize-pane -t $top -y $rw_lines"
+    tmux select-pane -t "$target.1"
+}
+
+if [ -n "${TMUX:-}" ]; then
+    win=$(tmux new-window -P -F '#{session_name}:#{window_index}' -n "$session" "$btop_cmd")
+    make_window "$win"
+    exit 0
+fi
+
+if ! tmux has-session -t "=$session" 2>/dev/null; then
+    tmux new-session -d -s "$session" -n "$session" "$btop_cmd"
+    make_window "$session:0"
+fi
+exec tmux attach-session -t "=$session"

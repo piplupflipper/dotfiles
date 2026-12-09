@@ -1,0 +1,5 @@
+# install/cleanup の skip/info メッセージ等、表示用の "~/path" 文字列を
+# tilde 展開と誤検知する (SC2088) ため無効化
+disable=SC2088
+# "# shellcheck source=" ディレクティブで指定した source 先を辿る (-x 相当)
+external-sources=true

@@ -1,0 +1,4 @@
+# xremap (キーリマップ)。Omarchy (Hyprland) 用の hypr 版を入れる。
+# 常駐は ~/.config/systemd/user/xremap.service、設定は ~/.config/xremap/config.yml。
+[tools]
+"github:xremap/xremap" = { version = "0.15.14", asset_pattern = "xremap-linux-x86_64-hypr.zip" }

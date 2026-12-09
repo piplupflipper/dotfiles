@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# focused pane を前後の Herdr workspace へ新規タブとして移動する。
+#
+# 使い方:
+#   herdr-pane-move-workspace next|previous
+#
+# ~/.config/herdr/config.toml の [[keys.command]] から呼ばれることを想定する。
+# Herdr は custom command に HERDR_ACTIVE_PANE_ID / HERDR_ACTIVE_TAB_ID /
+# HERDR_ACTIVE_WORKSPACE_ID / HERDR_BIN_PATH を渡す。
+#
+# herdr 0.7.3 にはタブ全体の workspace 間移動 API がないため、移動単位は pane。
+# `pane move --new-tab --workspace` を使い、移動元のタブ名を引き継ぐ。
+# 1 pane だけのタブを移動した場合、元タブは自動的に閉じるため、結果として
+# タブ全体を別 workspace へ移した形になる。
+
+set -u
+
+case "${1:-}" in
+    next|previous) direction="$1" ;;
+    *)
+        echo "usage: ${0##*/} next|previous" >&2
+        exit 2
+        ;;
+esac
+
+herdr_bin="${HERDR_BIN_PATH:-herdr}"
+pane_id="${HERDR_ACTIVE_PANE_ID:-}"
+tab_id="${HERDR_ACTIVE_TAB_ID:-}"
+workspace_id="${HERDR_ACTIVE_WORKSPACE_ID:-}"
+
+notify_error() {
+    # custom command は detached 実行されるため、stderr ではなくtoastで失敗を知らせる。
+    "$herdr_bin" notification show "paneを移動できません" \
+        --body "$1" --sound none >/dev/null 2>&1 || true
+}
+
+if [ -z "$pane_id" ] || [ -z "$workspace_id" ]; then
+    notify_error "移動元のpaneまたはworkspaceを特定できません"
+    exit 1
+fi
+
+workspace_json=$("$herdr_bin" workspace list 2>/dev/null) || {
+    notify_error "workspace一覧を取得できません"
+    exit 1
+}
+
+# workspace list の表示順を使い、端では先頭・末尾へ循環する。
+destination=$(printf '%s' "$workspace_json" | jq -r \
+    --arg current "$workspace_id" \
+    --arg direction "$direction" '
+        .result.workspaces | map(.workspace_id) as $ids
+        | ($ids | index($current)) as $index
+        | ($ids | length) as $length
+        | if $length < 2 or $index == null then empty
+          elif $direction == "next" then $ids[(($index + 1) % $length)]
+          else $ids[(($index - 1 + $length) % $length)]
+          end
+    ' 2>/dev/null) || {
+    notify_error "workspace一覧を解析できません"
+    exit 1
+}
+
+if [ -z "$destination" ]; then
+    notify_error "移動先となる別のworkspaceがありません"
+    exit 1
+fi
+
+# 新しいタブへ元タブのラベルを引き継ぐ。取得できない場合はHerdrの既定名を使う。
+tab_label=""
+if [ -n "$tab_id" ]; then
+    tab_json=$("$herdr_bin" tab get "$tab_id" 2>/dev/null) || tab_json=""
+    if [ -n "$tab_json" ]; then
+        tab_label=$(printf '%s' "$tab_json" | jq -r '.result.tab.label // empty' 2>/dev/null) || tab_label=""
+    fi
+fi
+
+move_args=(pane move "$pane_id" --new-tab --workspace "$destination" --focus)
+if [ -n "$tab_label" ]; then
+    move_args+=(--label "$tab_label")
+fi
+
+if ! "$herdr_bin" "${move_args[@]}" >/dev/null 2>&1; then
+    notify_error "Herdrのpane moveが失敗しました"
+    exit 1
+fi

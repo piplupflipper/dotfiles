@@ -1,0 +1,16 @@
+# このリポジトリで探索を打ち切る (親ディレクトリの .editorconfig を見ない)
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Markdown は行末スペース 2 個が強制改行の記法なので消さない
+[*.md]
+trim_trailing_whitespace = false
+
+# see https://github.com/CppCXY/EmmyLuaCodeStyle
+[*.lua]
+max_line_length = 200

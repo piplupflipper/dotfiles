@@ -1,0 +1,14 @@
+{
+  "zoom": 1,
+  "sounds": {
+    "enabled": true
+  },
+  "font": "HackGen Console NF",
+  "font_size": 16,
+  "font_ligatures": false,
+  "terminal_line_height": 1,
+  "terminal_cell_width": 1,
+  "terminal_scroll_speed": 1,
+  "ui_font": "HackGen Console NF",
+  "minimum_contrast": 1
+}

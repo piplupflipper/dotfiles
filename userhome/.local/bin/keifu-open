@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# keifu-wt (piplupflipper/keifu の keifu-wt ブランチ。keifu の個人 fork) の Ctrl+o から呼ばれ、選択ブランチの worktree を開く。
+#
+# keifu-wt は worktree の開き方を知らない。~/.config/keifu/config.toml の
+#   [worktree] open_command = ["keifu-open"]
+# に書かれたこのスクリプトを 1 本呼び、対象を環境変数で渡す:
+#   KEIFU_REPO_ROOT      keifu-wt を起動した作業ツリー (このスクリプトの cwd でもある)
+#   KEIFU_BRANCH         ローカルブランチ名
+#   KEIFU_OID            ブランチが指す commit
+#   KEIFU_WORKTREE_PATH  そのブランチの worktree。無いときは空
+#   KEIFU_CREATE         worktree が無く、keifu-wt の確認ダイアログで作成に同意したときだけ 1
+#
+# 開き先は、herdr の中なら herdr の tab、tmux の中なら tmux の window。
+# tmux の window に当たるものは herdr では tab である (docs/tmux-herdr.md の対応表)。
+# ブランチ名を tab / window の名前に付け、同じ名前が既にあれば新しく作らずそこへ移る。
+#
+# herdr で worktree ごとに workspace を分けたいときは KEIFU_OPEN_HERDR=workspace を
+# keifu-wt の環境に入れる (herdr worktree open を使う)。
+#
+# keifu-wt はこのスクリプトの stdout を捨て、終了コードが 0 以外なら stderr をエラー表示に出す。
+# そのため失敗の理由は必ず stderr に 1 行で書く。
+
+set -euo pipefail
+
+die() {
+    echo "keifu-open: $*" >&2
+    exit 1
+}
+
+branch="${KEIFU_BRANCH:-}"
+path="${KEIFU_WORKTREE_PATH:-}"
+repo_root="${KEIFU_REPO_ROOT:-$PWD}"
+
+[ -n "$branch" ] || die "KEIFU_BRANCH が空です (keifu-wt の open_command として呼んでください)"
+
+# branch を checkout している worktree のパスを git から引く。
+# gwq list は worktree の数に比例して遅いので使わない (config.common.fish の fw の注記を参照)。
+worktree_path_of() {
+    git -C "$repo_root" worktree list --porcelain | awk -v ref="refs/heads/$1" '
+        $1 == "worktree" { path = substr($0, 10) }
+        $1 == "branch" && $2 == ref { print path; exit }
+    '
+}
+
+create_worktree() {
+    command -v gwq >/dev/null 2>&1 || die "gwq が見つかりません"
+    # リモートにしか無いブランチは、追跡するローカルブランチを先に作る
+    if ! git -C "$repo_root" show-ref --verify --quiet "refs/heads/$branch"; then
+        git -C "$repo_root" show-ref --verify --quiet "refs/remotes/origin/$branch" ||
+            die "ブランチ '$branch' がローカルにも origin にもありません"
+        git -C "$repo_root" branch --quiet --track "$branch" "origin/$branch" >&2
+    fi
+    (cd "$repo_root" && gwq add "$branch") >&2 || die "gwq add '$branch' に失敗しました"
+    path="$(worktree_path_of "$branch")"
+    [ -n "$path" ] || die "gwq add の後も '$branch' の worktree が見つかりません"
+}
+
+open_in_herdr() {
+    local herdr_bin="${HERDR_BIN_PATH:-herdr}"
+    command -v "$herdr_bin" >/dev/null 2>&1 || die "herdr が見つかりません"
+
+    if [ "${KEIFU_OPEN_HERDR:-tab}" = "workspace" ]; then
+        "$herdr_bin" worktree open --path "$path" --focus >/dev/null ||
+            die "herdr worktree open に失敗しました ($path)"
+        return
+    fi
+
+    # 同じ label の tab があればそこへ移る。一覧の取得や解析に失敗したら新しく作る側に倒す。
+    local existing=""
+    existing="$("$herdr_bin" tab list 2>/dev/null |
+        jq -r --arg label "$branch" \
+            '[.result.tabs[]? | select(.label == $label) | .tab_id][0] // empty' 2>/dev/null)" || existing=""
+    if [ -n "$existing" ]; then
+        "$herdr_bin" tab focus "$existing" >/dev/null || die "herdr tab focus に失敗しました ($existing)"
+        return
+    fi
+
+    local args=(tab create --cwd "$path" --label "$branch" --focus)
+    # keifu-wt が居る workspace に作る (herdr の外から socket 越しに呼ばれた場合は herdr に任せる)
+    if [ -n "${HERDR_WORKSPACE_ID:-}" ]; then
+        args+=(--workspace "$HERDR_WORKSPACE_ID")
+    fi
+    "$herdr_bin" "${args[@]}" >/dev/null || die "herdr tab create に失敗しました ($path)"
+}
+
+open_in_tmux() {
+    local existing
+    existing="$(tmux list-windows -F '#{window_id} #{window_name}' |
+        awk -v name="$branch" '{ id = $1; sub(/^[^ ]+ /, ""); if ($0 == name) { print id; exit } }')"
+    if [ -n "$existing" ]; then
+        tmux select-window -t "$existing" || die "tmux select-window に失敗しました ($existing)"
+        return
+    fi
+    tmux new-window -c "$path" -n "$branch" || die "tmux new-window に失敗しました ($path)"
+}
+
+if [ -z "$path" ]; then
+    [ "${KEIFU_CREATE:-}" = "1" ] || die "'$branch' の worktree がありません"
+    create_worktree
+fi
+[ -d "$path" ] || die "worktree のディレクトリがありません: $path"
+
+if [ "${HERDR_ENV:-}" = "1" ]; then
+    open_in_herdr
+elif [ -n "${TMUX:-}" ]; then
+    open_in_tmux
+else
+    die "herdr でも tmux でもないので開けません: $path"
+fi

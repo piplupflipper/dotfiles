@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# tmux の named buffer "pane_history" を整形して nvim の scratch buffer で開く
+# - 各行の行末 whitespace を削除
+# - 末尾の連続空行を削除
+# tmux.conf の prefix C-p / prefix P から呼び出される
+#
+# -R (readonly) は使わない: 編集のたびに W10 警告 + 約1秒の遅延が入るため。
+# 代わりに buftype=nofile の scratch にして自由に編集できるようにし、
+# q で (編集後でも保存確認なしで) 即閉じられるようにする。
+set -u
+
+tmux save-buffer -b pane_history - | awk '
+{
+    sub(/[ \t]+$/, "")
+    lines[NR] = $0
+    if ($0 != "") last = NR
+}
+END {
+    for (i = 1; i <= last; i++) print lines[i]
+}
+' | nvim -c 'setlocal buftype=nofile noswapfile' \
+       -c 'nnoremap <buffer> q <cmd>qa!<CR>' \
+       -c 'normal G' -
+
+tmux delete-buffer -b pane_history 2>/dev/null

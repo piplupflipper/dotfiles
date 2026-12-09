@@ -1,0 +1,116 @@
+# omarchy/
+
+Omarchy デスクトップ機だけで使う個人設定。
+`$HOME` と同じ構造で置き、`scripts/link.local.sh` が Omarchy のときだけ `$HOME` へ symlink する。
+Omarchy が置いた実ファイルは `<元のファイル名>.omarchy` へ退避してから張る。
+退避先が既にあるときは何も動かさない。
+
+| ファイル | 内容 |
+| --- | --- |
+| `.config/hypr/input.lua` | キーボード配列 (jp)・タッチパッドの 2 本指スクロール反転 (`natural_scroll = true`) |
+| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`) |
+| `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述) |
+| `.config/hypr/monitors.lua` | 画面のスケールを 1.2 倍 (`scale = 1.2`、作業領域 1600x900) にし、`GDK_SCALE` を 1 にする。Omarchy の既定 (`auto`) では内蔵の 13.3 インチ 1920x1080 が 1.5 倍になり UI が大きい |
+| `.config/mise/conf.d/xremap.toml` | xremap (キーリマップ) を mise で入れる。hypr 版を 0.15.14 に固定 |
+| `.config/fcitx5/config` | 変換で IME オン、無変換で IME オフ |
+| `.config/herdr-app/` | herdr-app (herdr のデスクトップ版) の `keys.json`、`settings.json`、`layouts/translucent.json`、`mods/prefix`。`windows/herdr-app/` を指す symlink で、Windows と共有する (後述) |
+| `system/etc/udev/rules.d/99-xremap-uinput.rules` | xremap が仮想入力デバイスを作れるよう、uinput を input グループに開放する。`/` 以下に置く |
+| `system/etc/systemd/logind.conf.d/50-endotfiles-lid.conf` | 蓋を閉じてもスリープしない (`HandleLidSwitch=ignore`)。`/` 以下に置く |
+
+画面ロックがかかるのは、明示的にロックしたとき (SUPER + CTRL + L、システムメニューの Lock、`omarchy system lock`) と、スリープする直前だけである。
+放置と蓋を閉じたときの自動ロックは上の設定で止めている。
+スリープ直前のロックは Omarchy の `omarchy-sleep-lock.service` のまま残す。
+蓋を閉じても放置してもスリープしないので、スリープするのは電源ボタン、システムメニュー、`systemctl suspend` で明示したときだけになる。
+
+`system/` 以下は `/` と同じ構造で置く。
+`/etc` への書き込みには sudo が要るので、`link` は symlink を張らず、`/` 側と内容が違うときに導入コマンドを表示するだけにしている。
+
+## idle の値を 2000000 秒にしている理由
+
+Omarchy shell の idle サービス (`/usr/share/omarchy/shell/plugins/services/idle/Service.qml`) には、スクリーンセーバーとロックを設定で切る項目がない。
+`0` は「無効」ではなく「放置を検知した直後に発動」の意味になる。
+負の値や数値でない値は既定値 (150 / 300 秒) に戻る (`IdleModel.js` の `secondsFromConfig`)。
+そのため両方を約 23 日 (2000000 秒) にして、実際には発動しないようにしている。
+ミリ秒換算 (2×10^9) が 32 ビット符号付き整数に収まる範囲で選んだ。
+
+一時的に放置を許可・禁止したいときは、バーの Stay Awake 表示や `omarchy toggle idle` を使う。
+
+## Hyprland の hjkl
+
+`.config/hypr/bindings.lua` で、Omarchy が矢印キーに割り当てているウィンドウ操作を hjkl にも割り当てている。
+修飾キーの組み合わせは矢印キーの既定 (`/usr/share/omarchy/default/hypr/bindings/tiling.lua`) と同じにし、矢印キーの割り当ても残している。
+
+| キー | 動作 |
+| --- | --- |
+| SUPER + hjkl | フォーカスの移動 |
+| SUPER + SHIFT + hjkl | ウィンドウの入れ替え |
+| SUPER + ALT + hjkl | 隣のグループへウィンドウを入れる |
+
+ALT 単独 + hjkl は tmux、nvim、herdr のペイン移動で使っている。
+Hyprland のキーバインドはアプリより先にキーを取るので、SUPER を含む組み合わせだけを割り当てている。
+
+既定で SUPER + J / K / L と SUPER + ALT + K にある動作は次へ移した。
+
+| 動作 | 既定 | 移動先 |
+| --- | --- | --- |
+| 分割方向の切り替え | SUPER + J | SUPER + E |
+| キーバインド一覧 | SUPER + K | SUPER + F1 |
+| tmux のキーバインド一覧 | SUPER + ALT + K | SUPER + ALT + F1 |
+| ワークスペースのレイアウト切り替え | SUPER + L | SUPER + Y |
+
+## herdr-app
+
+herdr-app の設定の中身は `windows/herdr-app/README.md` が説明している。
+Omarchy では `~/.config/herdr-app/` の下を読む。
+`.config/herdr-app/` の 3 ファイルと `mods/prefix` ディレクトリは `windows/herdr-app/` を指す相対 symlink で、`link` が `~/.config/herdr-app/` からそれらへ symlink を張る。
+`keys.json` の `ctrl-b` は mod `prefix` を開くので、`mods/prefix` が無いと `ctrl-b` のキーがすべて動かない。
+herdr-app が symlink の先の mod を読み込めるかは、Omarchy で確かめていない。
+
+Omarchy は `omarchy-refresh-herdr-app` (`/usr/bin/omarchy-refresh-herdr-app`) で `keys.json` を Omarchy の既定の内容に置き換え、元のファイルを `keys.json.bak.<時刻>` に退避する。
+この処理は Omarchy のアップデートの migration (`/usr/share/omarchy/migrations/1794068501.sh`) からも実行され、2026-11-29 02:58 に手元の `keys.json` を書き換えた。
+同スクリプトは `keys.json` が symlink のときは何も書かないので、Omarchy のアップデート後もこのリポジトリのキーが使われる。
+
+herdr-app は symlink の先のファイルを読むが、リポジトリ側のファイルを保存しても読み直さない。
+2026-11-29 に試したところ、symlink の先を不正な JSON にしても `herdr-app status` の `errors` は空のままだった。
+`touch -h ~/.config/herdr-app/keys.json` で symlink そのものの時刻を更新すると読み直し、`errors` に構文エラーが出た。
+herdr-app は `~/.config/herdr-app/` の中の変更だけを検知しているとみている。
+リポジトリ側を編集したあとは、次のコマンドで読み直させる。
+
+```bash
+touch -h ~/.config/herdr-app/keys.json ~/.config/herdr-app/settings.json ~/.config/herdr-app/layouts/translucent.json
+```
+
+herdr-app はズーム (`app.zoom_in` など) で `settings.json` を書き直す。
+2026-11-29 に試したところ、symlink は残り、リポジトリの `windows/herdr-app/settings.json` が書き換わった。
+このとき herdr-app は整数を `1.0` の形で書き直すので、ズームを戻しても差分が残る。
+差分は `git checkout -- windows/herdr-app/settings.json` で戻す。
+
+`settings.json` が指定するフォント (HackGen Console NF) は Omarchy に入っていないので、AUR の `ttf-hackgen` で入れる。
+`ttf-hackgen` は Nerd Font 版 (HackGen Console NF) も含む。
+`link` はこのフォントが無いと導入コマンドを表示する。
+
+```bash
+yay -S ttf-hackgen
+```
+
+`layouts/translucent.json` に切り替えると、ウィンドウの裏の壁紙が透ける。
+Omarchy は Hyprland の blur を切っている (`hyprctl getoption decoration:blur:enabled` が `false`) ので、`window_blur` を指定してもすりガラスにはならない。
+
+テーマの色は Omarchy の `omarchy-theme-set-herdr-app` が `~/.config/herdr-app/themes/omarchy.json` に書くので、このリポジトリでは管理しない。
+
+## unlink
+
+`dotfiles.sh unlink` はこのディレクトリの symlink を外さない。
+戻すときは symlink を消し、`.omarchy` の退避ファイルを元の名前へ戻す。
+
+## xremap
+
+キーリマップの設定 (`userhome/.config/xremap/config.yml`) と常駐用の unit (`userhome/.config/systemd/user/xremap.service`) は、`$HOME` 共通の `userhome/` に置いている。
+旧 dotfiles ([piplupflipper/dotfiles@1dd0e72](https://github.com/piplupflipper/dotfiles/blob/1dd0e72fd339525729994a8c6933b3db4cfc3d3f/userhome/.config/xremap/config.yml)) の設定をそのまま持ってきた。
+本体を入れる mise の設定と unit の enable は Omarchy のときだけ行うので、他の OS では動かない。
+
+初回は次が要る。`link` は足りないものを見つけると導入コマンドを表示する。
+
+- `mise install` で xremap を入れる
+- `sudo gpasswd -a $USER input` で input グループに入り、再ログインする
+- `system/etc/udev/rules.d/99-xremap-uinput.rules` を `/etc/udev/rules.d/` に入れる

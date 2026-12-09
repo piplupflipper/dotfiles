@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<!--
+  公開する報告 HTML の雛形。gen_report.py が、前後を %% で囲んだ 6 つのプレースホルダ（TITLE、H1、META、TOC、BODY、FOOTER）を埋める。
+  章のカード（.card）、左に追随する目次（.side と #toc）、判定のピル（.pill）、既定で閉じる折りたたみ（details.fold）、囲み（.callout）、
+  手書きの SVG 図（figure.fig と svg のクラス）、固定配置のツールチップ（#tipbox）を持つ。色はすべて :root の token から取り、ライトとダークの 2 系統を持つ。
+  2026-11-06 にあるデプロイと動作確認の報告で使ったものから、文書に固有の値を除いた。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%%TITLE%%</title>
+<style>
+:root {
+  --bg: #eceff3; --surface: #ffffff; --card-line: #d3dae3; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f4f6f8;
+  --accent: #0969da; --accent-soft: #ddebfb; --accent-ink: #0a4f9e; --code-bg: #eef1f4;
+  --sev-high: #b42318; --high-soft: #fbe5e2; --sev-mid: #a15c00; --mid-soft: #fbefd9;
+  --good: #1a7f37; --good-soft: #dff3e4; --info: #3a5b8c; --info-soft: #e4eaf4;
+  --tip-bg: #1f2328; --tip-fg: #f6f8fa; --shadow: 0 1px 3px rgba(31,35,40,.08), 0 4px 14px rgba(31,35,40,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f14; --surface: #161c24; --card-line: #2f3a47; --fg: #e6edf3; --muted: #9aa5b1; --line: #33404d; --soft: #1d2530;
+    --accent: #58a6ff; --accent-soft: #15304f; --accent-ink: #9ccbff; --code-bg: #222b36;
+    --sev-high: #f0857a; --high-soft: #3d201d; --sev-mid: #e3a64a; --mid-soft: #3a2d15;
+    --good: #5cc97c; --good-soft: #17331f; --info: #8fb0e0; --info-soft: #1d2a3d;
+    --tip-bg: #e6edf3; --tip-fg: #0d1117; --shadow: 0 1px 3px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0f14; --surface: #161c24; --card-line: #2f3a47; --fg: #e6edf3; --muted: #9aa5b1; --line: #33404d; --soft: #1d2530;
+  --accent: #58a6ff; --accent-soft: #15304f; --accent-ink: #9ccbff; --code-bg: #222b36;
+  --sev-high: #f0857a; --high-soft: #3d201d; --sev-mid: #e3a64a; --mid-soft: #3a2d15;
+  --good: #5cc97c; --good-soft: #17331f; --info: #8fb0e0; --info-soft: #1d2a3d;
+  --tip-bg: #e6edf3; --tip-fg: #0d1117; --shadow: 0 1px 3px rgba(0,0,0,.5);
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eceff3; --surface: #ffffff; --card-line: #d3dae3; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f4f6f8;
+  --accent: #0969da; --accent-soft: #ddebfb; --accent-ink: #0a4f9e; --code-bg: #eef1f4;
+  --sev-high: #b42318; --high-soft: #fbe5e2; --sev-mid: #a15c00; --mid-soft: #fbefd9;
+  --good: #1a7f37; --good-soft: #dff3e4; --info: #3a5b8c; --info-soft: #e4eaf4;
+  --tip-bg: #1f2328; --tip-fg: #f6f8fa; --shadow: 0 1px 3px rgba(31,35,40,.08), 0 4px 14px rgba(31,35,40,.05);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.85 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; overflow-x: hidden; }
+.layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; max-width: 1340px; margin: 0 auto; padding: 24px 20px 64px; }
+.side { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--surface); border: 1px solid var(--card-line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px 6px 10px; }
+main { min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--card-line); border-radius: 10px; box-shadow: var(--shadow); padding: 6px 28px 22px; margin: 0 0 24px; }
+.card.summary { border-left: 5px solid var(--accent); }
+.card.head { padding-top: 14px; }
+h1 { font-size: 1.5rem; line-height: 1.45; margin: .2rem 0 .9rem; max-width: 880px; }
+h2 { font-size: 1.28rem; margin: 1.1rem 0 .8rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); max-width: 880px; scroll-margin-top: 16px; }
+h3 { font-size: 1.06rem; margin: 1.9rem 0 .6rem; max-width: 880px; scroll-margin-top: 16px; }
+p, ul, ol, figcaption, pre, .callout, details.fold { max-width: 880px; }
+p { margin: .7rem 0; }
+li { margin: .25rem 0; overflow-wrap: anywhere; }
+p a, li a { overflow-wrap: anywhere; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+td a[href*="/-/issues/"], td a[href*="/-/merge_requests/"] { white-space: nowrap; }
+code { font: .86em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: .08em .32em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.55; }
+pre code { background: none; padding: 0; font-size: .82rem; overflow-wrap: normal; white-space: pre; }
+/* フェンスのコードの着色（gen_report.py が出現したトークンだけを CSS 変数つきで埋める） */
+/*%%PYGMENTS_CSS%%*/
+.tbl-wrap { overflow-x: auto; margin: .9rem 0; }
+table { border-collapse: collapse; font-size: .9rem; }
+th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: var(--soft); }
+table.meta td:first-child { min-width: 6.5em; color: var(--muted); }
+table.meta thead { display: none; }
+.pill { display: inline-block; padding: 0 .6em; border-radius: 999px; border: 1px solid; font-weight: 700; font-size: .86em; line-height: 1.7; white-space: nowrap; }
+.pill.ok { color: var(--good); background: var(--good-soft); border-color: var(--good); }
+.pill.ng { color: var(--sev-high); background: var(--high-soft); border-color: var(--sev-high); }
+.pill.hold { color: var(--sev-mid); background: var(--mid-soft); border-color: var(--sev-mid); }
+.callout { border: 1px solid var(--line); border-left: 4px solid var(--info); background: var(--info-soft); border-radius: 6px; padding: .2rem 1rem .4rem; margin: 1rem 0; }
+.callout.warn { border-left-color: var(--sev-mid); background: var(--mid-soft); }
+.callout-h { font-weight: 700; margin: .5rem 0 .2rem; }
+details.fold { border: 1px solid var(--line); border-radius: 6px; margin: .9rem 0; background: var(--soft); }
+details.fold > summary { cursor: pointer; padding: .45rem .8rem; font-weight: 600; color: var(--fg); list-style-position: inside; }
+details.fold > summary:hover { color: var(--accent); }
+details.fold[open] > summary { border-bottom: 1px solid var(--line); }
+.fold-body { padding: .2rem 1rem .6rem; background: var(--surface); border-radius: 0 0 6px 6px; }
+.fold-body .tbl-wrap:first-child { margin-top: .7rem; }
+details.toc > summary { cursor: pointer; font-weight: 700; padding: .5rem .7rem; list-style-position: inside; }
+details.toc ol { list-style: none; margin: 0; padding: 0 0 0 .2rem; }
+details.toc li { margin: 0; line-height: 1.45; }
+details.toc li a { display: block; padding: .3rem .6rem; border-radius: 6px; color: var(--fg); border-left: 3px solid transparent; font-size: .9rem; }
+details.toc li.l3 a { padding-left: 1.5rem; font-size: .82rem; color: var(--muted); }
+details.toc li a:hover { background: var(--soft); text-decoration: none; }
+details.toc li a.on { background: var(--accent-soft); border-left-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+details.toc li a.on-parent { color: var(--accent-ink); font-weight: 700; }
+details.toc code { font-size: .92em; }
+footer { color: var(--muted); font-size: .88rem; padding: 0 6px; }
+/* 図（手書きのインライン SVG。色は CSS 変数から取る） */
+figure.fig { margin: 1.4rem 0 1.8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .9rem .9rem .6rem; }
+figure.fig .diagram-scroll { overflow-x: auto; }
+figure.fig svg { display: block; width: 100%; max-width: 1000px; height: auto; }
+figcaption { font-size: .88rem; color: var(--muted); margin-top: .6rem; line-height: 1.7; }
+figcaption b { color: var(--fg); }
+svg.svgfig { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 12px; }
+svg .bx { fill: var(--surface); stroke: var(--fg); stroke-width: 1.2; }
+svg .bx-acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.3; }
+svg .bx-warn { fill: var(--mid-soft); stroke: var(--sev-mid); stroke-width: 1.3; }
+svg .bx-bad { fill: var(--high-soft); stroke: var(--sev-high); stroke-width: 1.3; }
+svg .bx-good { fill: var(--good-soft); stroke: var(--good); stroke-width: 1.3; }
+svg .bx-info { fill: var(--info-soft); stroke: var(--info); stroke-width: 1.3; }
+svg .bx-ghost { fill: none; stroke: var(--muted); stroke-width: 1.1; stroke-dasharray: 5 4; }
+svg .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 6 4; }
+svg .zone-fill { fill: var(--soft); stroke: var(--muted); stroke-width: 1; stroke-dasharray: 6 4; }
+svg .ln { stroke: var(--fg); stroke-width: 1.3; fill: none; }
+svg .ln-acc { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+svg .ln-bad { stroke: var(--sev-high); stroke-width: 1.5; fill: none; }
+svg .ln-good { stroke: var(--good); stroke-width: 1.5; fill: none; }
+svg .ln-dash { stroke-dasharray: 5 4; }
+svg .ln-thin { stroke: var(--muted); stroke-width: 1; fill: none; }
+svg .sep { stroke: var(--line); stroke-width: 1; }
+svg text { fill: var(--fg); }
+svg .tx-m { fill: var(--muted); font-size: 11px; }
+svg .tx-b { font-weight: 700; }
+svg .tx-s { font-size: 10.5px; }
+svg .tx-h { font-weight: 700; font-size: 14px; }
+svg .tx-acc { fill: var(--accent-ink); font-weight: 700; }
+svg .tx-bad { fill: var(--sev-high); font-weight: 700; }
+svg .tx-warn { fill: var(--sev-mid); font-weight: 700; }
+svg .tx-good { fill: var(--good); font-weight: 700; }
+svg .mk { fill: var(--fg); } svg .mk-acc { fill: var(--accent); } svg .mk-bad { fill: var(--sev-high); } svg .mk-good { fill: var(--good); } svg .mk-muted { fill: var(--muted); }
+svg .dot-chk { fill: var(--surface); stroke: var(--info); stroke-width: 2; } svg .dot-acc { fill: var(--accent); } svg .dot-good { fill: var(--good); } svg .dot-bad { fill: var(--sev-high); } svg .dot-warn { fill: var(--sev-mid); } svg .dot-info { fill: var(--info); }
+abbr[title], abbr[data-tip] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+[data-tip]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#tipbox { position: fixed; z-index: 9999; max-width: min(88vw, 34rem); padding: .55rem .75rem; border-radius: 4px; background: var(--tip-bg); color: var(--tip-fg); font-size: 12px; line-height: 1.7; white-space: pre-wrap; box-shadow: 0 4px 16px rgba(0,0,0,.32); left: 0; top: 0; pointer-events: none; opacity: 0; visibility: hidden; }
+#tipbox.on { opacity: 1; visibility: visible; }
+@media (max-width: 999px) {
+  .layout { display: block; padding: 0 0 48px; }
+  .side { position: sticky; top: 0; z-index: 50; max-height: none; overflow: visible; border-radius: 0; border-width: 0 0 1px; margin: 0 0 16px; padding: 0 10px; }
+  .side nav { max-height: 62vh; overflow-y: auto; padding-bottom: 8px; }
+  main { padding: 0 16px; }
+  footer { padding: 0 16px; }
+  .card { padding: 4px 16px 16px; border-radius: 8px; }
+  h2, h3 { scroll-margin-top: 56px; }
+  figure.fig { padding: .6rem .5rem .5rem; }
+  figure.fig svg { min-width: 760px; }
+}
+@media print {
+  #tipbox, .side { display: none; }
+  .layout { display: block; }
+  a { color: inherit; }
+  details.fold { break-inside: avoid; }
+  details.fold > summary { list-style: none; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="side">%%TOC%%</aside>
+<main>
+<section class="card head">
+<h1>%%H1%%</h1>
+%%META%%
+</section>
+%%BODY%%
+</main>
+</div>
+%%FOOTER%%
+<script>
+(() => {
+  // 目次: 幅 1000px 以上では開いて左に固定し、狭い幅では上部で閉じておく。現在の節をハイライトする
+  const toc = document.getElementById('toc');
+  const mq = matchMedia('(min-width: 1000px)');
+  const sync = () => { toc.open = mq.matches; };
+  sync();
+  mq.addEventListener('change', sync);
+  const links = [...toc.querySelectorAll('a[href^="#"]')];
+  const byId = new Map(links.map(a => [decodeURIComponent(a.hash.slice(1)), a]));
+  const heads = [...document.querySelectorAll('main h2[id], main h3[id]')].filter(h => byId.has(h.id));
+  const nav = toc.querySelector('nav');
+  let active = null;
+  const update = () => {
+    const y = (mq.matches ? 24 : 64);
+    let cur = heads[0];
+    for (const h of heads) { if (h.getBoundingClientRect().top - y <= 1) cur = h; else break; }
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = heads[heads.length - 1];
+    const a = byId.get(cur.id);
+    if (a === active) return;
+    for (const l of links) l.classList.remove('on', 'on-parent');
+    a.classList.add('on');
+    a.setAttribute('aria-current', 'true');
+    if (active) active.removeAttribute('aria-current');
+    let li = a.parentElement;
+    if (li.classList.contains('l3')) {
+      for (let p = li.previousElementSibling; p; p = p.previousElementSibling) {
+        if (p.classList.contains('l2')) { p.firstElementChild.classList.add('on-parent'); break; }
+      }
+    }
+    active = a;
+    // 目次の中だけをスクロールして、ハイライトした項目を見える位置に保つ（ページはスクロールさせない）
+    const box = mq.matches ? toc.closest('.side') : nav;
+    if (box && box.scrollHeight > box.clientHeight) {
+      const r = a.getBoundingClientRect(), b = box.getBoundingClientRect();
+      if (r.top < b.top + 40 || r.bottom > b.bottom - 20) box.scrollTop += r.top - b.top - b.height / 3;
+    }
+  };
+  let ticking = false;
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; update(); }); } }, { passive: true });
+  addEventListener('resize', update);
+  update();
+  toc.addEventListener('click', e => { if (e.target.closest('a') && !mq.matches) toc.open = false; });
+  // アンカーで移動したとき、移動先を含む折りたたみを開く
+  const openTarget = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const el = id && document.getElementById(id);
+    if (!el) return;
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS' && p !== toc) p.open = true;
+  };
+  addEventListener('hashchange', openTarget);
+  openTarget();
+  // 印刷では折りたたみを開く
+  addEventListener('beforeprint', () => { for (const d of document.querySelectorAll('details.fold')) d.open = true; });
+})();
+(() => {
+  for (const el of document.querySelectorAll('abbr[title]')) {
+    el.dataset.tip = el.title;
+    el.removeAttribute('title');
+    el.tabIndex = 0;
+  }
+  const box = document.createElement('div');
+  box.id = 'tipbox';
+  box.setAttribute('role', 'tooltip');
+  document.body.appendChild(box);
+  let current = null, down = null, lastTouch = 0;
+  const place = el => {
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), m = 8;
+    let top = r.bottom + 6;
+    if (top + b.height > innerHeight - m) top = r.top - b.height - 6;
+    if (top < m) top = m;
+    const left = Math.max(m, Math.min(r.left, innerWidth - b.width - m));
+    box.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
+  };
+  const show = el => {
+    current?.removeAttribute('aria-describedby');
+    current = el;
+    box.textContent = el.dataset.tip;
+    el.setAttribute('aria-describedby', 'tipbox');
+    box.classList.add('on');
+    place(el);
+  };
+  const hide = () => {
+    current?.removeAttribute('aria-describedby');
+    current = null;
+    box.classList.remove('on');
+  };
+  const tipOf = t => t?.closest?.('[data-tip]');
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse') return;
+    const el = tipOf(e.target);
+    if (el && el !== current) show(el);
+  }, true);
+  document.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'mouse' || !current) return;
+    const to = tipOf(e.relatedTarget);
+    if (to === current) return;
+    to ? show(to) : hide();
+  }, true);
+  document.addEventListener('pointerdown', e => {
+    down = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY };
+  }, true);
+  document.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse' || !down) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10;
+    down = null;
+    if (moved) return;
+    lastTouch = Date.now();
+    const el = tipOf(e.target);
+    if (!el) hide();
+    else if (el === current) hide();
+    else show(el);
+  }, true);
+  document.addEventListener('focusin', e => {
+    if (Date.now() - lastTouch < 700) return;
+    const el = tipOf(e.target);
+    if (el) show(el);
+  });
+  document.addEventListener('focusout', e => {
+    if (Date.now() - lastTouch < 700) return;
+    if (tipOf(e.target) === current) hide();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  addEventListener('scroll', () => current && place(current), true);
+  addEventListener('resize', () => current && place(current));
+})();
+</script>
+</body>
+</html>

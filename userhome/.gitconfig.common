@@ -1,0 +1,80 @@
+; グローバルの git 設定
+; user.name / user.email は意図的に書かない (リポジトリごと/環境ごとに設定する想定)。
+; 特定の remote だけ identity を固定したいときは ~/.gitconfig.overlay (overlay が配置) に includeIf を書く
+; エイリアスは fish の abbr (g s, g co, g lg, ...) で代用するので書かない
+
+[init]
+    defaultBranch = main
+
+[push]
+    ; git push のみでデフォルトブランチを設定し、現在のブランチをpushする
+    autoSetupRemote = true
+    default = current
+    ; --force-with-lease (fish abbr: pf) の穴を塞ぐ。バックグラウンド fetch 等で
+    ; remote-tracking ref が更新済みだと lease が素通りするため、
+    ; 「ローカルに取り込み済みのコミットしか上書きしない」条件を追加する
+    useForceIfIncludes = true
+
+[fetch]
+    ; リモートで削除されたブランチを fetch 時に追跡しないようにする
+    prune = true
+
+[pull]
+    ; rebase を強制するとマージコミットが消えて事故になりがちなので明示的に false
+    ; 各リポジトリで必要に応じて上書き
+    rebase = false
+
+[merge]
+    ; 衝突マーカに共通祖先版も表示する (--patience より見やすい)
+    conflictStyle = zdiff3
+
+[rerere]
+    ; 同じ衝突を一度解決すれば次回以降は自動再現
+    enabled = true
+
+[diff]
+    ; 移動した行をハイライト
+    colorMoved = default
+    ; デフォルトの myers より人間に読みやすい差分になりやすい
+    algorithm = histogram
+
+[commit]
+    ; コミットメッセージ編集画面に diff を表示する
+    verbose = true
+
+[branch]
+    ; git branch を更新が新しい順に並べる
+    sort = -committerdate
+
+[rebase]
+    ; rebase -i で fixup!/squash! コミットを自動で並べ替える
+    autosquash = true
+    ; rebase 時に、書き換えたコミットを指している他ブランチも追従させる
+    ; (stacked branch / gwq worktree 運用向け)
+    updateRefs = true
+
+[core]
+    ; 改行の自動変換は無効 (LFのまま扱う)
+    autocrlf = false
+    ; diff/log/show の pager に delta (シンタックスハイライト付き diff) を使う。
+    ; delta は mise 管理 (config.toml)。素の less に戻したければこの 2 行と
+    ; interactive.diffFilter を消すだけ
+    pager = delta
+
+[interactive]
+    ; add -p / checkout -p の hunk 表示にも delta を通す (--color-only 必須)
+    diffFilter = delta --color-only
+
+[delta]
+    ; n / N で次/前のファイルへジャンプできるようにする
+    navigate = true
+
+; ホスト固有設定 (user.name/email, safe.directory 等) は dotfiles に commit せず
+; ~/.gitconfig.local に置く。後置 include で local 側が dotfiles 側を上書きできる
+[include]
+    path = ~/.gitconfig.local
+
+; overlay (dotfiles.sh link が別リポジトリから配置するファイル) の設定。
+; 無いホストでは include が黙って無視される
+[include]
+    path = ~/.gitconfig.overlay

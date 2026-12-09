@@ -1,0 +1,5 @@
+{
+  "tracked_commands": {
+    "repo_graph": "repo_graph|ontology-(?:search|node|trace|lint|sync)"
+  }
+}

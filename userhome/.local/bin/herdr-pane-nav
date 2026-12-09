@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# herdr 版「pane 内が vim ならキーを転送、そうでなければペインフォーカス移動」ディスパッチャ。
+# tmux の is_vim スマートバインド (~/.tmux.conf の bind-key -n 'M-h' if-shell "$is_vim" ...) 相当。
+#
+# 使い方:
+#   herdr-pane-nav left|down|up|right
+#   ~/.config/herdr/config.toml の [[keys.command]] から alt+h/j/k/l で呼ばれる。
+#   herdr はカスタムコマンドを /bin/sh -lc "<command>" で detached 実行し、
+#   HERDR_ACTIVE_PANE_ID / HERDR_ACTIVE_TAB_ID / HERDR_ACTIVE_WORKSPACE_ID /
+#   HERDR_ACTIVE_PANE_CWD / HERDR_SOCKET_PATH / HERDR_BIN_PATH を環境変数で渡す。
+#
+# なぜ必要か:
+#   tmux では is_vim (ps -o comm= -t '#{pane_tty}' を grep) で「pane の前面が vim か」を
+#   判定し、vim ならキーを pane にそのまま送り (nvim 側の vim-tmux-navigator が
+#   分割移動を担う)、vim でなければ tmux が select-pane する二段構えで Alt+hjkl を
+#   透過移動にしている。
+#   herdr 0.7.3 にはこの「前面プロセスで挙動を変える」組み込み機能が無く、
+#   [keys] の focus_pane_* に alt+hjkl を割り当てるとクライアント層がキーを食って
+#   pane 内の nvim には一切届かない。vim-tmux-navigator 側も $TMUX と tmux バイナリに
+#   ハードコードされた実装 (plugin/tmux_navigator.vim の s:TmuxCommand が
+#   `tmux -S <socket> ...` を直に組み立てる) で multiplexer を差し替えるフックが無い。
+#   そこで is_vim 相当の判定をこのスクリプトに外出しし、herdr CLI で振り分ける。
+#
+# 判定方法:
+#   `herdr pane process-info` の foreground_processes を走査する。
+#   配列の順序に「先頭が実際に打鍵を受け取るプロセス」という保証は確認できていないため、
+#   全要素の name (= /proc/<pid>/comm 由来。15 文字で切られる) と argv[0] を見る。
+#   正規表現は ~/.tmux.conf の is_vim と同一 (vi/vim/nvim/view/gvim/*diff を許容)。
+#
+# 失敗時の方針:
+#   herdr / jq の呼び出しが失敗したら安全側 = 「vim ではない」= ペインフォーカス移動に倒す。
+#   最悪でも「nvim 内で分割移動できずペインが動く」で済み、キーが飲まれて無反応になる
+#   (どちらも起きない) 事態を避けられる。
+#
+# コスト:
+#   打鍵ごとに sh -lc + herdr CLI 2 回 (process-info → send-keys/focus) が走る。
+#   開発サーバでの実測は 40〜60ms で、ペイン移動としては体感できるほどではない
+#   (2026-07-29 計測)。herdr CLI が JSON を stdout に吐くので、サーバの stdout を
+#   汚さないよう捨てている。
+
+set -u
+
+case "${1:-}" in
+    left)  dir=left;  key=alt+h ;;
+    down)  dir=down;  key=alt+j ;;
+    up)    dir=up;    key=alt+k ;;
+    right) dir=right; key=alt+l ;;
+    *)
+        echo "usage: ${0##*/} left|down|up|right" >&2
+        exit 2
+        ;;
+esac
+
+# HERDR_ACTIVE_PANE_ID が無い状態 (手動実行など) では send-keys の宛先を決められないので
+# --current (サーバが持つ現在ペイン) でフォーカス移動だけ行う。
+if [ -z "${HERDR_ACTIVE_PANE_ID:-}" ]; then
+    exec herdr pane focus --direction "$dir" --current >/dev/null
+fi
+
+pane_id="$HERDR_ACTIVE_PANE_ID"
+
+focus_pane() {
+    exec herdr pane focus --direction "$dir" --pane "$pane_id" >/dev/null
+}
+
+process_info=$(herdr pane process-info --pane "$pane_id" 2>/dev/null) || focus_pane
+
+# jq -e は「最後の出力が false/null」なら終了ステータス 1。パースエラー等も非 0 になるため、
+# 「vim と判定できたときだけ 0」という判定に使える。
+if printf '%s' "$process_info" | jq -e '
+        [ .result.process_info.foreground_processes[]? | (.name // ""), (.argv[0]? // "") ]
+        | any(sub("^.*/"; "") | test("^g?(view|n?vim?x?)(diff)?$"; "i"))
+    ' >/dev/null 2>&1; then
+    # pane 内は vim。キーをそのまま pane の PTY に流し、あとは nvim 側の <A-h/j/k/l>
+    # マッピング (lua/plugins/tmux-navigator.lua の herdr 分岐) に任せる。
+    # nvim が分割の端に居る場合は nvim 側から herdr pane focus が呼ばれる。
+    exec herdr pane send-keys "$pane_id" "$key" >/dev/null
+fi
+
+focus_pane

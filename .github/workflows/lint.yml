@@ -1,0 +1,57 @@
+# dotfiles の静的チェックとスクリプトのテスト (lint のみ、デプロイ等はしない)
+#
+# - shellcheck : bash スクリプト。誤検知の抑止は .shellcheckrc 参照。
+#                バージョンは mise pin (userhome/.config/mise/config.toml) と揃える
+# - config-lint: fish 構文 / nvim Lua 構文 / TOML (taplo lint + fmt --check)
+# - script-test: scripts/lib の OS 判定、Omarchy 対応、overlay のテスト (一時 HOME で動かすので副作用なし)
+#
+# 注意: fish は Ubuntu 24.04 の apt 版 (3.x)。ローカルは 4.x なので、
+# 4.x 専用構文を使い始めたら fish-shell PPA 導入に切り替えること。
+# stylua は導入しない: 手動整列 (テーブル/コメント揃え) を壊すため
+# --check が現状コードを通らない。Lua は構文チェックのみに留める。
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-24.04
+    container: koalaman/shellcheck-alpine:v0.11.0
+    steps:
+      - uses: actions/checkout@v4
+      # userhome/.local/bin には bash 以外のスクリプトも置くので、shebang が bash のものだけ対象にする
+      - run: shellcheck --severity=warning scripts/*.sh scripts/lib/*.sh tests/scripts/*.sh userhome/.bashrc.common $(grep -l '^#!.*bash' userhome/.local/bin/*)
+
+  config-lint:
+    runs-on: ubuntu-24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # userhome/.config/mise/config.toml の pin と揃える
+      TAPLO_VERSION: "0.10.0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fish luajit
+      # fish 構文チェック
+      - run: find userhome -name '*.fish' -print0 | xargs -0 -n1 fish --no-execute
+      # nvim Lua 構文チェック (luajit -bl はコンパイルのみで実行しない)
+      - run: find userhome/.config/nvim -name '*.lua' | while read -r f; do luajit -bl "$f" >/dev/null || exit 1; done
+      # TOML 構文 + フォーマット
+      - run: |
+          curl -fsSL "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-linux-x86_64.gz" | gunzip > "$RUNNER_TEMP/taplo"
+          chmod +x "$RUNNER_TEMP/taplo"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: |
+          taplo lint userhome/.config/mise/config.toml userhome/.config/herdr/config.toml scripts/lib/mise-lite.toml
+          taplo fmt --check userhome/.config/mise/config.toml userhome/.config/herdr/config.toml scripts/lib/mise-lite.toml
+
+  script-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/scripts/run.sh

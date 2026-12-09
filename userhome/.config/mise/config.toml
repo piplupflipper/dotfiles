@@ -1,0 +1,57 @@
+# mise 管理ツールの単一の源泉 (SoT)
+# scripts/dotfiles.sh setup はここに書かれたツール一覧を `mise install` するだけで、個別のツール名/バージョンをスクリプト側に持たない
+# バージョンは "latest" ではなく具体バージョンを pin する (サプライチェーン攻撃対策。導入経緯は https://zenn.dev/himkt/articles/b811e1ea846f99 )
+# 更新は `mise up <tool>` (個別) か `mise up` (全体) で pin を書き換えてから commit する
+[tools]
+"aqua:JohnnyMorganz/StyLua" = "2.5.2"
+"aqua:LuaLS/lua-language-server" = "3.18.2"
+"aqua:astral-sh/ruff" = "0.15.16"
+"aqua:biomejs/biome" = "2.4.15"
+# mise core/aqua registry には無い (d-kuro/gwq)
+"aqua:d-kuro/gwq" = "latest"
+"aqua:k1LoW/mo" = "latest"
+"aqua:tamasfe/taplo" = "0.10.0"
+# Markdown の mermaid ブロックを Unicode 罫線テキストへ変換する (nvim の lua/markdown/mermaid.lua が使う)。
+# crates.io の `ma` は同名の別 crate なので git の commit を固定して cargo install する
+"cargo:https://github.com/Sixeight/ma" = "rev:1c09c732066cbfbd1d8611d17502ddfeb04d4f49"
+bun = "1.3.14"
+# git の diff pager (.gitconfig.common の core.pager で使用)
+delta = "latest"
+eza = "latest"
+gh = "latest"
+ghq = "latest"
+# 2026-08-03 の v0.8.0 で GitHub org が ogulcancelik/herdr -> herdrdev/herdr へ移行した
+# (旧名も GitHub のリダイレクトで解決できるが、正名で pin する)
+"github:herdrdev/herdr" = "latest"
+# mise core/aqua registry には無いので GitHub release (ubi backend 相当) で導入
+"github:trasta298/keifu" = "latest"
+# GitLab CLI。nvim の mrreview (MR diff レビューワ) が MR 解決/コメント投稿に使う
+# gitlab:gitlab-org/cli backend (gitlab.com から取得) に解決される。環境変数 GITLAB_TOKEN に
+# self-hosted GitLab の PAT が入っていると gitlab.com へそれを送って 401 で失敗するので、
+# 手で更新するときは `env -u GITLAB_TOKEN mise up glab` とする (setup は自動で外す)
+glab = "latest"
+go = "1.26.3"
+mc = "RELEASE.2025-08-13T08-35-41Z"
+neovim = "latest"
+node = "26.1.0"
+"npm:@vtsls/language-server" = "0.3.0"
+"npm:bash-language-server" = "5.6.0"
+"npm:fish-lsp" = "1.1.4"
+# Python の型チェック LSP。pipx 版は node の親に python のラッパーが常駐する (約 15MB) ため npm 版を使う
+"npm:pyright" = "1.1.410"
+# nvim-dap の TS "Launch current file (tsx)" 用ランタイム
+"npm:tsx" = "4.23.0"
+# Vercel へのデプロイ / ログ確認 / 環境変数管理 (vercel コマンド)
+"npm:vercel" = "58.4.4"
+"npm:vscode-langservers-extracted" = "4.10.0"
+"npm:yaml-language-server" = "1.23.0"
+pnpm = "latest"
+python = "3.14.5"
+# fzf-lua の live_grep に必須 (無いと grep フォールバックで遅く .gitignore も無視される)
+ripgrep = "latest"
+rust = "1.96.0"
+# bash lint。nvim の bash-language-server も PATH 上の shellcheck を拾って診断に出す
+shellcheck = "0.11.0"
+tree-sitter = "0.26.9"
+ty = "0.0.39"
+uv = "0.13.4"

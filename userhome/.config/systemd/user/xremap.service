@@ -1,0 +1,16 @@
+# xremap (キーリマップ) を常駐させる。設定は ~/.config/xremap/config.yml。
+# xremap 本体は mise で入れる (omarchy/.config/mise/conf.d/xremap.toml)。
+# enable は Omarchy のときだけ link.local.sh が行う。
+# --watch=device で後から挿したキーボードも拾い、--watch=config で設定の変更をすぐ反映する。
+[Unit]
+Description=xremap key remapper
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/share/mise/shims/xremap --watch=config,device %h/.config/xremap/config.yml
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

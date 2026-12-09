@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+/* 配色は青系アクセントへ寄せた寒色バイアスのニュートラルで統一する。
+   viewer のテーマトグルは root に data-theme を打つため、media query より後に同名トークンを再定義して両方向で勝たせる */
+:root {
+  --bg: #fbfbfc;
+  --fg: #16191d;
+  --muted: #5a616b;
+  --line: #dcdfe4;
+  --card: #f2f4f7;
+  --code-bg: #eef1f5;
+  --code-fg: #1f2933;
+  --ln: #9aa3af;
+  --accent: #0b5fa8;
+  --accent-soft: #e6eef7;
+  --warn-bg: #faf1e0;
+  --warn-line: #a9762a;
+  --bad-bg: #f9e9e7;
+  --bad-line: #a5372c;
+  --ok-bg: #e8f3ea;
+  --ok-line: #2f6d43;
+  --tip-bg: #16191d;
+  --tip-fg: #f4f5f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --fg: #e4e7ec;
+    --muted: #9aa3af;
+    --line: #2b3037;
+    --card: #1b1f25;
+    --code-bg: #101318;
+    --code-fg: #dbe1ea;
+    --ln: #59616e;
+    --accent: #74b3f0;
+    --accent-soft: #182634;
+    --warn-bg: #26210f;
+    --warn-line: #b78c3a;
+    --bad-bg: #2a1918;
+    --bad-line: #cc6a5f;
+    --ok-bg: #142419;
+    --ok-line: #52996a;
+    --tip-bg: #e4e7ec;
+    --tip-fg: #14171b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171b;
+  --fg: #e4e7ec;
+  --muted: #9aa3af;
+  --line: #2b3037;
+  --card: #1b1f25;
+  --code-bg: #101318;
+  --code-fg: #dbe1ea;
+  --ln: #59616e;
+  --accent: #74b3f0;
+  --accent-soft: #182634;
+  --warn-bg: #26210f;
+  --warn-line: #b78c3a;
+  --bad-bg: #2a1918;
+  --bad-line: #cc6a5f;
+  --ok-bg: #142419;
+  --ok-line: #52996a;
+  --tip-bg: #e4e7ec;
+  --tip-fg: #14171b;
+}
+:root[data-theme="light"] {
+  --bg: #fbfbfc;
+  --fg: #16191d;
+  --muted: #5a616b;
+  --line: #dcdfe4;
+  --card: #f2f4f7;
+  --code-bg: #eef1f5;
+  --code-fg: #1f2933;
+  --ln: #9aa3af;
+  --accent: #0b5fa8;
+  --accent-soft: #e6eef7;
+  --warn-bg: #faf1e0;
+  --warn-line: #a9762a;
+  --bad-bg: #f9e9e7;
+  --bad-line: #a5372c;
+  --ok-bg: #e8f3ea;
+  --ok-line: #2f6d43;
+  --tip-bg: #16191d;
+  --tip-fg: #f4f5f7;
+}
+:root { --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 15px;
+  line-height: 1.85;
+}
+.wrap { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+h1, h2, h3, h4 { line-height: 1.4; font-weight: 700; text-wrap: balance; }
+h1 { font-size: 1.7rem; margin: 0 0 .6rem; }
+h2 {
+  font-size: 1.28rem;
+  margin: 3.2rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 2px solid var(--line);
+}
+h3 { font-size: 1.06rem; margin: 2.1rem 0 .6rem; }
+h4 { font-size: .98rem; margin: 1.4rem 0 .4rem; }
+p, ul, ol { margin: .8rem 0; }
+/* 本文（地の文）だけ行長を詰める。表・コード・図はコンテナ幅いっぱいを使う */
+.wrap > p, .wrap > ul, .wrap > ol { max-width: 48rem; }
+li { margin: .3rem 0; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+code {
+  font-family: var(--mono);
+  font-size: .89em;
+  background: var(--code-bg);
+  padding: .1em .35em;
+  border-radius: .25em;
+  word-break: break-word;
+}
+abbr[title] { text-underline-offset: 2px; cursor: help; }
+.tip { position: relative; border-bottom: 1px dotted currentColor; cursor: help; }
+.tip:hover::after, .tip:focus::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0; top: 1.7em; z-index: 20;
+  width: max-content; max-width: min(88vw, 30rem);
+  padding: .45rem .65rem;
+  border-radius: .4rem;
+  font-size: .85em; line-height: 1.5;
+  background: var(--tip-bg); color: var(--tip-fg);
+  box-shadow: 0 3px 10px rgba(0,0,0,.3);
+  white-space: normal;
+}
+.tip:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.lede { font-size: 1.02rem; color: var(--fg); }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .9rem 0; }
+.chip {
+  font-family: var(--mono);
+  font-size: .74rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .15rem .6rem;
+}
+.chip b { font-weight: 700; color: var(--muted); margin-right: .3rem; }
+
+dl.doc-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .2rem .9rem;
+  margin: 1.2rem 0;
+  padding: .9rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  font-size: .88rem;
+}
+dl.doc-meta dt { color: var(--muted); font-weight: 600; }
+dl.doc-meta dd { margin: 0; }
+
+.callout {
+  margin: 1.1rem 0;
+  padding: .8rem 1rem;
+  background: var(--accent-soft);
+  border-left: 4px solid var(--accent);
+  border-radius: .3rem;
+  font-size: .93rem;
+}
+.callout.warn { background: var(--warn-bg); border-left-color: var(--warn-line); }
+.callout.bad { background: var(--bad-bg); border-left-color: var(--bad-line); }
+.callout.ok { background: var(--ok-bg); border-left-color: var(--ok-line); }
+.callout > :first-child { margin-top: 0; }
+.callout > :last-child { margin-bottom: 0; }
+
+nav.toc {
+  margin: 1.6rem 0 2rem;
+  padding: 1rem 1.1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+nav.toc h2 { margin: 0 0 .6rem; font-size: 1rem; border: 0; padding: 0; }
+nav.toc ol { margin: 0; padding-left: 1.4rem; }
+nav.toc ol ol { padding-left: 1.2rem; }
+nav.toc li { margin: .15rem 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+nav.toc .d { color: var(--muted); font-size: .85em; }
+
+/* 横スクロールは「本当に入りきらない表」だけに出す。min-width で一律に溢れさせない */
+.tbl-wrap { overflow-x: auto; margin: 1rem 0; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { border: 1px solid var(--line); padding: .45rem .6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: var(--card); font-weight: 700; }
+/* 長い識別子（パス・環境変数名）は折り返す。nowrap にすると狭い画面で表全体が溢れる */
+td code, th code { overflow-wrap: anywhere; }
+
+figure.code { margin: 1rem 0 1.4rem; }
+figure.code figcaption {
+  font-family: var(--mono);
+  font-size: .76rem;
+  color: var(--muted);
+  padding: .35rem .55rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: .4rem .4rem 0 0;
+  overflow-wrap: anywhere;
+}
+figure.code figcaption a { color: var(--accent); text-decoration: none; }
+figure.code figcaption a:hover { text-decoration: underline; }
+.code-wrap {
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 0 0 .4rem .4rem;
+  -webkit-overflow-scrolling: touch;
+}
+.code-wrap pre {
+  margin: 0;
+  padding: .7rem .8rem;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--code-fg);
+  white-space: pre;
+  tab-size: 4;
+}
+.code-wrap .ln {
+  display: inline-block;
+  width: 3.1em;
+  margin-right: .7em;
+  color: var(--ln);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.note { font-size: .88rem; color: var(--muted); }
+
+.flow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+  margin: 1rem 0; padding: .8rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: .45rem;
+  font-size: .84rem;
+}
+.flow .node {
+  background: var(--bg); border: 1px solid var(--line); border-radius: .3rem;
+  padding: .2rem .5rem; white-space: nowrap;
+}
+.flow .arr { color: var(--muted); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; margin: 1rem 0; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: .45rem; padding: .8rem .9rem;
+}
+.card h4 { margin: 0 0 .3rem; font-size: .95rem; }
+.card .role { font-size: .78rem; color: var(--muted); margin-bottom: .4rem; }
+.card ul { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .87rem; }
+
+footer.doc-meta {
+  margin-top: 3.5rem; padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: .84rem; color: var(--muted);
+}
+footer.doc-meta p { margin: .3rem 0; }
+.anchor { color: var(--muted); text-decoration: none; font-weight: 400; font-size: .8em; margin-left: .4rem; }
+.anchor:hover { color: var(--accent); }
+
+/* ---- 章分割（単一 HTML 内の SPA） ---- */
+.shell { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 2.2rem; max-width: 84rem; margin: 0 auto; padding: 0 1rem; }
+.shell > .wrap { max-width: 62rem; margin: 0; padding: 2rem 0 5rem; min-width: 0; }
+nav.side { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 2rem .2rem 2rem 0; }
+nav.side .side-title { font-family: var(--mono); font-size: .74rem; color: var(--muted); padding: 0 .6rem .5rem; }
+nav.side button {
+  display: flex; gap: .55rem; align-items: baseline; width: 100%;
+  background: none; border: 0; border-left: 2px solid transparent;
+  color: var(--fg); font: inherit; font-size: .87rem; text-align: left;
+  padding: .34rem .6rem; cursor: pointer; border-radius: 0 .25rem .25rem 0;
+}
+nav.side button:hover { background: var(--card); }
+nav.side button[aria-current="true"] { border-left-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+nav.side button .n { font-family: var(--mono); font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+nav.side button[aria-current="true"] .n { color: var(--accent); }
+nav.side .side-foot { font-family: var(--mono); font-size: .68rem; color: var(--muted); padding: 1rem .6rem 0; line-height: 1.6; }
+
+article.page { display: none; }
+article.page.active { display: block; }
+article.page > h2:first-of-type { margin-top: .6rem; }
+.page-nav { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: space-between; margin: 3rem 0 0; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.page-nav button {
+  background: var(--card); border: 1px solid var(--line); border-radius: .35rem;
+  color: var(--fg); font: inherit; font-size: .87rem; padding: .4rem .8rem; cursor: pointer;
+}
+.page-nav button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.page-nav button:disabled { opacity: .4; cursor: default; }
+
+nav.mobile-bar { display: none; }
+@media (max-width: 900px) {
+  .shell { display: block; padding: 0 .9rem; }
+  .shell > .wrap { max-width: none; padding: 1.4rem 0 6rem; }
+  nav.side { display: none; }
+  nav.mobile-bar {
+    display: flex; gap: .3rem; overflow-x: auto; position: fixed; inset: auto 0 0 0; z-index: 30;
+    padding: .45rem .6rem calc(.45rem + env(safe-area-inset-bottom));
+    background: var(--card); border-top: 1px solid var(--line);
+  }
+  nav.mobile-bar button {
+    flex: 0 0 auto; background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+    color: var(--fg); font: inherit; font-size: .8rem; padding: .25rem .7rem; cursor: pointer;
+  }
+  nav.mobile-bar button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+}
+@media (max-width: 640px) {
+  body { font-size: 14.5px; }
+  dl.doc-meta { grid-template-columns: 1fr; gap: 0 0; }
+  dl.doc-meta dt { margin-top: .5rem; }
+  .code-wrap pre { font-size: 12px; }
+}
+
+/* ---- Pygments（light 既定 / dark は media + data-theme の両方で上書き） ---- */
+/*{{PYGMENTS_CSS}}*/
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>__TITLE__</h1>
+<p class="lede">__この文書が何を明らかにするかを 1〜2 文で。対象読者もここで示す__</p>
+
+<div class="chips">
+  <span class="chip"><b>repo</b> __shorthash__</span>
+  <span class="chip"><b>as of</b> __YYYY-MM-DD__</span>
+</div>
+
+<dl class="doc-meta">
+  <dt>リポジトリ</dt><dd><a href="__repo url__">__namespace/repo__</a></dd>
+  <dt>ブランチ</dt><dd>__branch__</dd>
+  <dt>コミット</dt><dd><a href="__tree url with long hash__">__shorthash__</a></dd>
+  <dt>調査日付</dt><dd><time datetime="__YYYY-MM-DD__">__YYYY-MM-DD__</time></dd>
+  <dt>生成者</dt><dd>Claude Code (__model__)</dd>
+  <dt>対象読者</dt><dd>__誰向けか__</dd>
+</dl>
+
+<h2 id="summary">サマリ<a class="anchor" href="#summary">#</a></h2>
+<p>__結論と範囲を先に書く。詳細は各章へ__</p>
+
+<div class="callout">
+  <p><b>読み方:</b> 左（スマホは画面下）の章ナビで切り替える。章末の前後ボタンでも移動できる。</p>
+</div>
+
+{{TOC}}
+
+<h2 id="first">__節タイトル__<a class="anchor" href="#first">#</a></h2>
+<p>__本文。事実には出典を、推測には推測と分かる書き方を__。他節への参照は <a href="#second">§</a> と書けば番号が入る</p>
+
+{{SNIP:example}}
+
+<div class="tbl-wrap">
+<table>
+  <thead><tr><th>__列__</th><th>__列__</th></tr></thead>
+  <tbody>
+    <tr><td>__値__</td><td>__値__</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="flow">
+  <span class="node">__A__</span><span class="arr">&rarr;</span>
+  <span class="node">__B__</span>
+</div>
+
+<h2 id="second">__節タイトル__<a class="anchor" href="#second">#</a></h2>
+<p>__本文__</p>
+
+<div class="callout warn">
+  <p><b>__注意点__:</b> __ハマりどころは callout warn、壊れている事実は callout bad、確認済みは callout ok__</p>
+</div>
+
+<h2 id="glossary">用語集<a class="anchor" href="#glossary">#</a></h2>
+<div class="tbl-wrap">
+<table>
+  <thead><tr><th>略称 / 用語</th><th>正式名称</th><th>本書での意味</th></tr></thead>
+  <tbody>
+    <tr><td>__略称__</td><td>__正式名称__</td><td>__補足__</td></tr>
+  </tbody>
+</table>
+</div>
+
+<footer class="doc-meta">
+  <p>__namespace/repo__ @ __shorthash__（branch: __branch__）/ 調査日 __YYYY-MM-DD__ / 生成 Claude Code (__model__)</p>
+  <p>本書のコード引用は上記コミットに固定した permalink で、行番号は原典に一致する。引用は無改変。</p>
+</footer>
+</div>
+</body>
+</html>

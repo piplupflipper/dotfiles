@@ -1,0 +1,8 @@
+# 変換で IME オン (mozc)、無変換で IME オフ (keyboard-jp)。
+# xremap は変換・無変換を単押ししたときにそのキーを送るので、ここで IME を切り替える。
+# 書いていない項目は fcitx5 の既定値になる。
+[Hotkey/ActivateKeys]
+0=Henkan_Mode
+
+[Hotkey/DeactivateKeys]
+0=Muhenkan

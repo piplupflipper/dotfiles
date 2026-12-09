@@ -1,0 +1,111 @@
+# shellcheck shell=bash
+# 「ターミナルのメッセージは英語」「lsで日本語ファイルを正常表示」を両立
+export LANG=ja_JP.UTF-8
+export LANGUAGE=en_US.UTF-8
+
+# git logの日本語対応
+export LESSCHARSET=utf-8
+
+# ls の配色 (LS_COLORS)
+# fish は組み込みの ls 関数 (embedded:functions/ls.fish) で --color=auto を付けるため、
+# fish でも bash でも色を決めるのは GNU ls + LS_COLORS。fish_color_* は ls に効かない。
+#
+# ベースは Ubuntu 既定の ~/.bashrc (リポジトリ管理外) が `eval "$(dircolors -b)"` で
+# 入れた値。それが ~/.bashrc.common の source より前に走るので、ここで同じキーを
+# 後ろに追記すれば上書きできる (GNU ls は左から順に解釈して後勝ち)。
+# データベース全体を置換しないので、dircolors 側の拡張子定義はそのまま活きる。
+#
+# 色は 24bit 指定 (38;2;R;G;B) にして端末のカラースキームに依存させない。
+# 既定の di=01;34 は端末パレットの bright blue をそのまま使うため、
+# Windows Terminal の Campbell 等では原色に近い青になって読みづらい。
+# 値は nvim の colorscheme (iceberg dark) の palette に合わせる。
+#   di ディレクトリ        : iceberg blue  #84a0c6
+#   ln symlink            : iceberg lblue #89b8c2 (既定 bold cyan の系統を保った落ち着いた色)
+#   ow other-writable dir : di と同色 + 下線。既定の ow=34;42 / tw=30;42 は
+#   tw sticky + ow        : 緑ベタ背景で目に痛いので、背景を使わず下線で区別する
+# macOS の BSD ls は LS_COLORS を無視し LSCOLORS (別書式・24bit 不可) を見るため、
+# ここは Linux 向けの設定 (mac では単に無害に無視される)。
+#
+# LS_COLORS が空の環境 (~/.bashrc に dircolors ブロックが無い等) では ls が
+# 組み込み既定の di=01;34 に戻ってしまうので、自分でベースを読み込んでおく。
+# dircolors -b の出力は LS_COLORS の代入と export だけ (alias は吐かない)。
+if [ -z "$LS_COLORS" ] && command -v dircolors >/dev/null 2>&1; then
+    eval "$(dircolors -b)"
+fi
+export LS_COLORS="$LS_COLORS:di=1;38;2;132;160;198:ln=1;38;2;137;184;194:ow=1;4;38;2;132;160;198:tw=1;4;38;2;132;160;198"
+
+# alias
+alias vi=nvim
+alias f=fish
+alias t=tmux
+# main セッションへの attach / 不在なら作成 (複数端末から接続しても同じセッションを共有)
+alias ta='tmux new-session -A -s main'
+
+# ユーザーローカルの実行ファイル (uv tool / 自作スクリプト等)
+export PATH=$HOME/.local/bin:$PATH
+
+# go
+# export PATH=$PATH:$(go env GOPATH)/bin
+export GOPATH=$HOME/go
+export PATH=$PATH:$GOPATH/bin
+
+# pnpm のグローバルインストール (`pnpm add -g`) 先
+# PNPM_HOME 未設定だと pnpm は OS ごとに別の既定を使う (Linux=~/.local/share/pnpm /
+# macOS=~/Library/pnpm) ため、両環境で同じ場所になるよう明示する。
+# pnpm 11 は $PNPM_HOME/bin を global bin dir とし、そこが PATH に無いと
+# `pnpm add -g` 自体が "The configured global bin directory ... is not in PATH" で失敗する。
+# fish は tmux 経由でも bash から起動した環境を継承するので、ここで export すれば
+# fish 側にも乗る (fish をログインシェルにしない前提。ファイル冒頭の方針どおり)。
+export PNPM_HOME=$HOME/.local/share/pnpm
+export PATH=$PNPM_HOME/bin:$PATH
+
+# fzf キーバインド + completion (環境依存パスを順に試す)
+# - fzf 0.48+ なら `fzf --bash` で動的出力できる (環境非依存) のでそれを最優先
+# - 古い fzf は、~/.fzf.bash (個別 installer) / apt (Ubuntu) / brew (macOS) から読む
+if command -v fzf >/dev/null 2>&1; then
+    if fzf --bash >/dev/null 2>&1; then
+        # shellcheck disable=SC1090  # 動的生成 (fzf --bash) は静的に辿れない
+        source <(fzf --bash)
+    elif [ -f ~/.fzf.bash ]; then
+        # shellcheck source=/dev/null
+        source ~/.fzf.bash
+    elif [ -d /usr/share/doc/fzf/examples ]; then
+        [ -f /usr/share/doc/fzf/examples/key-bindings.bash ] && source /usr/share/doc/fzf/examples/key-bindings.bash
+        [ -f /usr/share/doc/fzf/examples/completion.bash ]   && source /usr/share/doc/fzf/examples/completion.bash
+    elif command -v brew >/dev/null 2>&1; then
+        __fzf_brew_prefix=$(brew --prefix 2>/dev/null)
+        [ -f "$__fzf_brew_prefix/opt/fzf/shell/key-bindings.bash" ] && source "$__fzf_brew_prefix/opt/fzf/shell/key-bindings.bash"
+        [ -f "$__fzf_brew_prefix/opt/fzf/shell/completion.bash" ]   && source "$__fzf_brew_prefix/opt/fzf/shell/completion.bash"
+        unset __fzf_brew_prefix
+    fi
+fi
+
+# fzf のデフォルト入力を fd に寄せる (.gitignore 尊重・node_modules 等を自動除外・高速)。
+# Ubuntu はバイナリ名が fdfind、macOS 等は fd なので存在する方を使う。
+# export するので bash → fish → tmux の起動チェインで全シェルに引き継がれる。
+# fd が無ければ未設定のまま fzf 内蔵の find フォールバックに任せる
+__fzf_fd_bin=$(command -v fdfind || command -v fd || true)
+if [ -n "$__fzf_fd_bin" ]; then
+    export FZF_DEFAULT_COMMAND="$__fzf_fd_bin --type f --hidden --follow --exclude .git"
+    export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+    export FZF_ALT_C_COMMAND="$__fzf_fd_bin --type d --hidden --follow --exclude .git"
+fi
+unset __fzf_fd_bin
+
+# mise (言語バージョン管理): shims モードで activate
+# 既存シェルでも `mise use -g ...` の install が即時 PATH 解決できるようにするため、
+# デフォルトの hook ベース (shimless) ではなく shim PATH 方式を使う。
+# 代わりに `cd` 時の eager 再評価は無くなるが、shim 経由で実行時に解決される。
+command -v mise >/dev/null 2>&1 && eval "$(mise activate bash --shims)"
+
+# mise activate --shims は shims を PATH 先頭に載せる。自作コマンド (gwq-gc 等) が
+# ~/.local/bin にあるので、shim より前に戻してコマンド解決できるようにする。
+export PATH="$HOME/.local/bin:$PATH"
+
+# lessのオプション
+export LESS="-i -M -R -W"
+# -i   検索時に全部小文字で入力したときだけ、大文字小文字を無視する。
+# -M   詳しいプロンプトを表示する。
+# -R   ANSI カラーエスケープシーケンスを解するようになる。
+# -W   一度に2行以上移動した場合、新たに表示した最初の行をハイライトする。
+export PAGER=less

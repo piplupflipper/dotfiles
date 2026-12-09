@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# focused window (Herdr では現在のタブ) を前後の workspace へ移動する。
+#
+# 使い方:
+#   herdr-tab-move-workspace next|previous|new
+#
+# Herdr 0.7.3 の tab.move は同一 workspace 内での並び替え専用で、タブを別
+# workspace へ移す API はない。そのため layout.export で現在の BSP ツリーを取得し、
+# 各 live pane を pane.move で新しいタブへ移しながら同じツリーを再構築する。
+# pane.move は PTY・実行中プロセス・scrollbackを維持する。
+# workspaceが1つだけの場合、またはnewを指定した場合は、window名のworkspaceを
+# 新規作成して移動する。
+#
+# ~/.config/herdr/config.toml の [[keys.command]] から呼ばれることを想定する。
+# Herdr は custom command に HERDR_ACTIVE_PANE_ID / HERDR_ACTIVE_TAB_ID /
+# HERDR_ACTIVE_WORKSPACE_ID / HERDR_SOCKET_PATH / HERDR_BIN_PATH を渡す。
+
+set -u
+
+case "${1:-}" in
+    next|previous|new) direction="$1" ;;
+    *)
+        echo "usage: ${0##*/} next|previous|new" >&2
+        exit 2
+        ;;
+esac
+
+herdr_bin="${HERDR_BIN_PATH:-herdr}"
+socket_path="${HERDR_SOCKET_PATH:-}"
+tab_id="${HERDR_ACTIVE_TAB_ID:-}"
+workspace_id="${HERDR_ACTIVE_WORKSPACE_ID:-}"
+pane_cwd="${HERDR_ACTIVE_PANE_CWD:-}"
+
+notify_error() {
+    # custom command は detached 実行されるため、stderr ではなくtoastで失敗を知らせる。
+    "$herdr_bin" notification show "windowを移動できません" \
+        --body "$1" --sound none >/dev/null 2>&1 || true
+}
+
+if [ -z "$socket_path" ] || [ -z "$tab_id" ] || [ -z "$workspace_id" ]; then
+    notify_error "移動元のtab、workspace、またはHerdr socketを特定できません"
+    exit 1
+fi
+
+workspace_json=$("$herdr_bin" workspace list 2>/dev/null) || {
+    notify_error "workspace一覧を取得できません"
+    exit 1
+}
+
+# workspace list の表示順を使い、端では先頭・末尾へ循環する。
+# workspaceが1つだけなら、後段で新しいworkspaceを作る。
+workspace_count=$(printf '%s' "$workspace_json" | jq -r '.result.workspaces | length' 2>/dev/null) || {
+    notify_error "workspace一覧を解析できません"
+    exit 1
+}
+destination=$(printf '%s' "$workspace_json" | jq -r \
+    --arg current "$workspace_id" \
+    --arg direction "$direction" '
+        .result.workspaces | map(.workspace_id) as $ids
+        | ($ids | index($current)) as $index
+        | ($ids | length) as $length
+        | if $length < 2 or $index == null then empty
+          elif $direction == "next" then $ids[(($index + 1) % $length)]
+          else $ids[(($index - 1 + $length) % $length)]
+          end
+    ' 2>/dev/null) || {
+    notify_error "workspace一覧を解析できません"
+    exit 1
+}
+
+if [ "$workspace_count" -lt 1 ]; then
+    notify_error "移動元のworkspaceが一覧にありません"
+    exit 1
+fi
+if ! printf '%s' "$workspace_json" | jq -e --arg current "$workspace_id" \
+    '.result.workspaces | any(.workspace_id == $current)' >/dev/null 2>&1; then
+    notify_error "移動元のworkspaceが一覧にありません"
+    exit 1
+fi
+
+create_workspace=false
+if [ "$direction" = new ] || [ "$workspace_count" -eq 1 ]; then
+    create_workspace=true
+elif [ -z "$destination" ]; then
+    notify_error "移動先のworkspaceを特定できません"
+    exit 1
+fi
+
+# CLIにwrapperがないlayout.exportだけraw socket APIを使う。
+request=$(jq -nc --arg tab_id "$tab_id" '
+    {id: "herdr-tab-move-workspace", method: "layout.export", params: {tab_id: $tab_id}}
+')
+layout_response=$(printf '%s\n' "$request" | nc -U "$socket_path" 2>/dev/null | sed -n '1p') || {
+    notify_error "現在のwindowレイアウトを取得できません"
+    exit 1
+}
+layout=$(printf '%s' "$layout_response" | jq -c '.result.layout // empty' 2>/dev/null) || {
+    notify_error "windowレイアウトを解析できません"
+    exit 1
+}
+
+if [ -z "$layout" ]; then
+    notify_error "windowレイアウトが空です"
+    exit 1
+fi
+
+if [ "$(printf '%s' "$layout" | jq -r '.zoomed')" = "true" ]; then
+    notify_error "windowのzoomを解除してから移動してください"
+    exit 1
+fi
+
+focused_pane=$(printf '%s' "$layout" | jq -r '.focused_pane_id')
+first_pane=$(printf '%s' "$layout" | jq -r '
+    def first_pane:
+        if .type == "pane" then .pane_id else .first | first_pane end;
+    .root | first_pane
+')
+
+if [ -z "$first_pane" ] || [ "$first_pane" = "null" ]; then
+    notify_error "移動するpaneを特定できません"
+    exit 1
+fi
+
+tab_json=$("$herdr_bin" tab get "$tab_id" 2>/dev/null) || tab_json=""
+tab_label=$(printf '%s' "$tab_json" | jq -r '.result.tab.label // empty' 2>/dev/null) || tab_label=""
+
+# workspaceを新規作成する場合はwindow名をworkspace名にも使う。
+# window名が空または自動採番だけなら、focused paneのcwd名へfallbackする。
+new_workspace_label="$tab_label"
+if [ -z "$new_workspace_label" ] || [[ "$new_workspace_label" =~ ^[0-9]+$ ]]; then
+    new_workspace_label="${pane_cwd%/}"
+    new_workspace_label="${new_workspace_label##*/}"
+fi
+if [ -z "$new_workspace_label" ]; then
+    new_workspace_label="workspace"
+fi
+
+# 最初のpaneで移動先workspaceまたは移動先タブを作る。
+focus_option=--no-focus
+if [ "$first_pane" = "$focused_pane" ]; then
+    focus_option=--focus
+fi
+if [ "$create_workspace" = true ]; then
+    move_args=(pane move "$first_pane" --new-workspace --label "$new_workspace_label" "$focus_option")
+    if [ -n "$tab_label" ]; then
+        move_args+=(--tab-label "$tab_label")
+    fi
+else
+    move_args=(pane move "$first_pane" --new-tab --workspace "$destination" "$focus_option")
+    if [ -n "$tab_label" ]; then
+        move_args+=(--label "$tab_label")
+    fi
+fi
+first_move=$("$herdr_bin" "${move_args[@]}" 2>/dev/null) || {
+    notify_error "最初のpaneを移動できません"
+    exit 1
+}
+
+if [ "$(printf '%s' "$first_move" | jq -r '.result.move_result.changed // false')" != "true" ]; then
+    notify_error "最初のpaneは移動されませんでした"
+    exit 1
+fi
+
+target_tab=$(printf '%s' "$first_move" | jq -r \
+    '.result.move_result.created_tab.tab_id // .result.move_result.target_layout.tab_id // empty')
+first_new_pane=$(printf '%s' "$first_move" | jq -r '.result.move_result.pane.pane_id // empty')
+if [ -z "$target_tab" ] || [ -z "$first_new_pane" ]; then
+    notify_error "移動先のtabまたはpaneを特定できません"
+    exit 1
+fi
+
+# 旧pane IDから移動後pane IDへの対応表。macOS標準のBash 3.2でも動くよう、
+# associative arrayではなくJSON objectとして保持する。
+pane_map=$(jq -nc --arg old "$first_pane" --arg new "$first_new_pane" '{($old): $new}')
+
+# BSPツリーをpreorderで走査する。
+# 各splitの左右/上下の代表paneを先に分割してから、その内側を再帰的に分割すると、
+# 元と同じツリー・方向・比率をpane.moveだけで再構築できる。
+plan=$(printf '%s' "$layout" | jq -r '
+    def first_pane:
+        if .type == "pane" then .pane_id else .first | first_pane end;
+    def plan:
+        if .type == "pane" then []
+        else
+            ([{
+                source: (.second | first_pane),
+                target: (.first | first_pane),
+                direction: .direction,
+                ratio: .ratio
+            }] + (.first | plan) + (.second | plan))
+        end;
+    .root | plan[] | [.source, .target, .direction, (.ratio | tostring)] | @tsv
+')
+
+while IFS=$'\t' read -r source_pane target_old_pane split_direction split_ratio; do
+    [ -n "$source_pane" ] || continue
+
+    target_pane=$(printf '%s' "$pane_map" | jq -r --arg old "$target_old_pane" '.[$old] // empty')
+    if [ -z "$target_pane" ]; then
+        notify_error "移動先レイアウトの基準paneを特定できません"
+        exit 1
+    fi
+
+    focus_option=--no-focus
+    if [ "$source_pane" = "$focused_pane" ]; then
+        focus_option=--focus
+    fi
+    moved=$("$herdr_bin" pane move "$source_pane" \
+        --tab "$target_tab" \
+        --target-pane "$target_pane" \
+        --split "$split_direction" \
+        --ratio "$split_ratio" \
+        "$focus_option" 2>/dev/null) || {
+        notify_error "windowの一部だけが移動されました"
+        exit 1
+    }
+
+    if [ "$(printf '%s' "$moved" | jq -r '.result.move_result.changed // false')" != "true" ]; then
+        notify_error "windowの一部だけが移動されました"
+        exit 1
+    fi
+
+    new_pane=$(printf '%s' "$moved" | jq -r '.result.move_result.pane.pane_id // empty')
+    if [ -z "$new_pane" ]; then
+        notify_error "移動後のpaneを特定できません"
+        exit 1
+    fi
+    pane_map=$(printf '%s' "$pane_map" | jq -c \
+        --arg old "$source_pane" --arg new "$new_pane" '. + {($old): $new}')
+done <<< "$plan"

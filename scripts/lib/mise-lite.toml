@@ -1,0 +1,36 @@
+# `dotfiles.sh setup --lite` が ~/.config/mise/conf.d/lite.toml へ symlink する軽量プロファイル。
+# 用途は Raspberry Pi のような非力なホスト。
+#
+# ツール一覧とバージョンの単一の源泉は userhome/.config/mise/config.toml のまま変えず、
+# ここには「このホストでは使わない」ツールだけを書く。mise は disable_tools に挙げたツールを
+# 設定に無いものとして扱うので、引数なしの `mise install` も `mise ls` も飛ばす。
+# ただし `mise install go` のように名指しすると disable を無視して入る (しかも pin も無視して latest になる)。
+# setup.sh のコアランタイム先行導入が lite のとき node と python だけに絞るのはこのため。
+#
+# 名前は config.toml の左辺と同じに書く (backend 付きはそのまま)。
+# 残すのは、fish と git の設定が参照するもの (delta / eza / gh / ghq / glab / gwq / keifu / nvim)、
+# 単体バイナリで小さいもの (ripgrep / shellcheck / taplo / uv) と、node / python / herdr。
+[settings]
+disable_tools = [
+  "aqua:JohnnyMorganz/StyLua",
+  "aqua:LuaLS/lua-language-server",
+  "aqua:astral-sh/ruff",
+  "aqua:biomejs/biome",
+  "aqua:k1LoW/mo",
+  "bun",
+  "cargo:https://github.com/Sixeight/ma",
+  "go",
+  "mc",
+  "npm:@vtsls/language-server",
+  "npm:bash-language-server",
+  "npm:fish-lsp",
+  "npm:pyright",
+  "npm:tsx",
+  "npm:vercel",
+  "npm:vscode-langservers-extracted",
+  "npm:yaml-language-server",
+  "pnpm",
+  "rust",
+  "tree-sitter",
+  "ty",
+]

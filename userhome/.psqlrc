@@ -1,0 +1,26 @@
+\encoding unicode
+
+-- nullはデフォで空文字なので明示
+\pset null NULL
+
+-- レコード毎表示は幅が収まらないときだけ (常時 on だと数行の結果も縦持ちになる)
+\x auto
+
+-- 実行時間を常に表示
+\timing on
+
+-- ヒストリを接続先 DB ごとに分ける (横断汚染を防ぎ、DB 固有のクエリを呼び出しやすく)
+\set HISTFILE ~/.psql_history- :DBNAME
+
+-- プロンプト
+\set PROMPT1 '%[%033[1;32m%]%n@%M:%> %/ =%# %[%033[0m%]'
+\set PROMPT2 '%[%033[1;32m%]%n@%M:%> %/ =%# %[%033[0m%]'
+
+-- 罫線をunicodeに（デフォはascii）
+\pset linestyle unicode
+
+-- ページャとしてnvimを指定
+\pset pager on
+\setenv PAGER nvim
+
+\echo

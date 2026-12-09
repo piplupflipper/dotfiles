@@ -1,0 +1,66 @@
+#!/usr/bin/env fish
+# herdr のターミナルの画面と履歴を $EDITOR で開く。tmux の prefix [ (コピーモード) の代わり。
+# herdr-app の mod copy-mode (windows/herdr-app/mods/copy-mode) が、フォーカス中のターミナルの番地を引数にして
+# hc run で起動する。手で `herdr-app-copy-mode t7` と打っても動く。
+#
+# fish で書くのは、hc run で起動したターミナルが herdr-core の環境を継ぎ、$EDITOR も mise の PATH も持たないため
+# (2026-12-03 に確認)。fish はスクリプトでも config.fish を読むので、$EDITOR と nvim の関数
+# (メモリ上限付きで起動する。config.common.fish) がそろう。
+#
+# 本文は hc read --json の text を使う。テキストで読むと、末尾に "[hc] incomplete: ..." の行が付く。
+# 行末の空白と末尾の空行を除くのは tmux-pane-history-view と同じ。
+#
+# peek を q 以外 (閉じるボタンや Esc) で閉じると、このターミナルは nvim ごと残る。herdr-app の mod からは
+# peek が閉じられたことを知れないので、起動したときに自分以外の herdr-app-copy-mode のターミナルを hc kill して片付ける。
+
+if test (count $argv) -ne 1
+    echo "usage: herdr-app-copy-mode <terminal>" >&2
+    exit 2
+end
+
+# 前に開いて残っているものを片付ける。hc run は自分の番地を HC_TERMINAL_ID に入れる
+for t in (hc ls 2>/dev/null | jq -r --arg self "$HC_TERMINAL_ID" \
+        '.terminals[] | select(.agent == "herdr-app-copy-mode" and .state == "live" and .address != $self) | .address')
+    hc kill $t >/dev/null 2>&1
+end
+
+set -g tmp (mktemp -t herdr-app-copy-mode.XXXXXX)
+or exit 1
+
+# hc kill されたとき (hangup) にも一時ファイルを消す
+function __herdr_app_copy_mode_cleanup --on-signal HUP --on-signal TERM
+    rm -f $tmp
+    exit 1
+end
+
+hc read $argv[1] --lines 100000 --json | jq -r .text | awk '
+{
+    sub(/[ \t]+$/, "")
+    lines[NR] = $0
+    if ($0 != "") last = NR
+}
+END {
+    for (i = 1; i <= last; i++) print lines[i]
+}
+' >$tmp
+if test $pipestatus[1] -ne 0
+    rm -f $tmp
+    echo "herdr-app-copy-mode: hc read $argv[1] に失敗した" >&2
+    read -P "Enter で閉じる" _
+    exit 1
+end
+
+set -l editor (string split -n ' ' -- $EDITOR)
+test (count $editor) -eq 0; and set editor vi
+
+# nvim と vim は、tmux 版と同じく保存の要らない scratch バッファにし、q で閉じ、末尾から始める。
+switch (path basename -- $editor[1])
+    case nvim vim
+        $editor -c 'setlocal buftype=nofile noswapfile' \
+            -c 'nnoremap <buffer> q <cmd>qa!<CR>' \
+            -c 'normal G' -- $tmp
+    case '*'
+        $editor $tmp
+end
+
+rm -f $tmp
