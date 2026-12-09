@@ -24,7 +24,7 @@
 # set -e は使わない: 対話ループでは read のタイムアウトや条件式の偽が
 # 正常系で頻出し、set -e だと意図せず終了してしまうため。
 
-REPO='~/ghq/github.com/piplupflipper/endotfiles'
+REPO='~/ghq/github.com/piplupflipper/dotfiles'
 
 # ---- 色 (iceberg / truecolor)。NO_COLOR か非 TTY なら無効化 ----
 if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then

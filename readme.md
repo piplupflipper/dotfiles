@@ -1,4 +1,4 @@
-# endotfiles 🏠
+# dotfiles 🏠
 
 piplupflipper の dotfiles だよ。Linux (Ubuntu / Omarchy) と macOS に対応 🐧🍎
 ツールは全部 mise で統一管理。symlink 方式だから、リポジトリを編集すれば即反映 ⚡
@@ -18,9 +18,9 @@ command -v mise >/dev/null 2>&1 || curl -fsSL https://mise.run | sh
 # mise.run 直後は現在シェルに PATH が乗らないので通す
 export PATH="$HOME/.local/bin:$PATH"
 # clone → setup (apt / pacman 依存 → mise ツール → symlink まで一気に)
-git clone https://github.com/piplupflipper/endotfiles.git \
-  ~/ghq/github.com/piplupflipper/endotfiles \
-  && bash ~/ghq/github.com/piplupflipper/endotfiles/scripts/dotfiles.sh setup --system-deps
+git clone https://github.com/piplupflipper/dotfiles.git \
+  ~/ghq/github.com/piplupflipper/dotfiles \
+  && bash ~/ghq/github.com/piplupflipper/dotfiles/scripts/dotfiles.sh setup --system-deps
 ```
 
 ラズパイみたいな非力なマシンには `--lite` を足してね 🍓
@@ -30,9 +30,9 @@ mise のツールを `scripts/lib/mise-lite.toml` の `disable_tools` で絞っ�
 ```sh
 command -v mise >/dev/null 2>&1 || curl -fsSL https://mise.run | sh
 export PATH="$HOME/.local/bin:$PATH"
-git clone https://github.com/piplupflipper/endotfiles.git \
-  ~/ghq/github.com/piplupflipper/endotfiles \
-  && bash ~/ghq/github.com/piplupflipper/endotfiles/scripts/dotfiles.sh setup --system-deps --lite
+git clone https://github.com/piplupflipper/dotfiles.git \
+  ~/ghq/github.com/piplupflipper/dotfiles \
+  && bash ~/ghq/github.com/piplupflipper/dotfiles/scripts/dotfiles.sh setup --system-deps --lite
 ```
 
 `--system-deps` を外すと apt / pacman 実インストールはせず、不足ツールは warn するだけ (sudo なし) 🙅
