@@ -7,7 +7,7 @@ require("default.hypr.glass")()
 -- メニューの外側を暗くする幕 (不透明度 0.5) はぼかさないよう、ignore_alpha をそれより上げる。
 hl.layer_rule({
   match = {
-    namespace = "^(omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-keyboard-panel|omarchy-network-qr|piyush-omaswitch)$",
+    namespace = "^(omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-keyboard-panel|omarchy-network-qr|omarchy-dock-apps|piyush-omaswitch)$",
   },
   blur = true,
   ignore_alpha = 0.6,

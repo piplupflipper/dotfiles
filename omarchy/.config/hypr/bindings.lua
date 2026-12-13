@@ -73,4 +73,10 @@ o.bind("ALT + F4", "Close window", hl.dsp.window.close())
 o.bind("SUPER + E", "File manager", { omarchy = "files" })
 o.rebind("SUPER + SHIFT + S", "Screenshot region", "omarchy-capture-screenshot region")
 
+-- SUPER だけを押して離すとアプリの一覧を開く。もう一度押すと閉じる。
+-- 離したときに動くバインドは、間にほかのキーやマウスのボタンを使うと動かない。
+-- 左 SUPER は名前 (SUPER_L) では反応しなかったので、キーコード 133 で指定する。
+-- { ipc = "omarchy.dock.apps" } はキーを押したときにしか働かないので、コマンドで開く。
+o.bind("SUPER + code:133", "Apps", "omarchy-shell -q omarchy.dock apps", { release = true })
+
 require("hypr.windows_like")
