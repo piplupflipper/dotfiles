@@ -1,1 +1,5 @@
 __pycache__/
+
+# herdr-app が mod のディレクトリに自動で作る、エディタの補完用ファイル
+windows/herdr-app/mods/*/gpui-kit.d.ts
+windows/herdr-app/mods/*/jsconfig.json
