@@ -60,6 +60,9 @@
           "id": "omarchy.monitor"
         },
         {
+          "id": "nag.sysmon"
+        },
+        {
           "id": "omarchy.power",
           "showPercentage": true
         }
@@ -84,16 +87,7 @@
   "plugins": [
     {
       "id": "piyush.omaswitch"
-    },
-    {
-      "id": "nag.dock"
     }
   ],
-  "version": 1,
-  "disabledPlugins": [
-    "omarchy.dock"
-  ],
-  "cloneSourceRestores": [
-    "nag.dock"
-  ]
+  "version": 1
 }
