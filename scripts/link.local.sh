@@ -61,6 +61,20 @@ else
     skip "Omarchy ではないため skip"
 fi
 
+# Alt+Tab の切り替え (omarchy/.config/hypr/windows_like.lua) が使うプラグイン。
+# シェルの中で動く第三者のコードなので自動では入れず、導入コマンドを案内する。
+step "OmaSwitch (Alt+Tab)"
+if is_omarchy; then
+    if [ -f "$HOME/.config/omarchy/plugins/piyush.omaswitch/manifest.json" ]; then
+        skip "OmaSwitch (導入済み)"
+    else
+        warn "OmaSwitch がありません。Alt+Tab は Omarchy の既定の動作になります。導入するには:"
+        info "  omarchy plugin add https://github.com/piyush97/omaswitch.git --enable"
+    fi
+else
+    skip "Omarchy ではないため skip"
+fi
+
 # omarchy/system/ 以下 (/ と同じ構造) は sudo が要るので link では書き込まない。
 # / 側と内容が違うものだけ、導入コマンドを案内する。
 step "Omarchy のシステム設定 (omarchy/system/)"

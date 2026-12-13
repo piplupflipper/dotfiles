@@ -61,6 +61,12 @@ hl.config({
     kb_layout = "jp",
     numlock_by_default = false,
 
+    -- フォーカスはクリックで移し、マウスを乗せただけでは移さない (Omarchy の既定は 1)。
+    -- 0 と違い、スクロールは Windows と同じくマウスの下のウィンドウに届く。
+    follow_mouse = 2,
+    -- タイルと floating の間をマウスがまたいだときも、フォーカスを移さない。
+    float_switch_override_focus = 0,
+
     touchpad = {
       -- 2 本指スクロールの方向を反転する (Omarchy の既定は false)。
       natural_scroll = true,
