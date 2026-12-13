@@ -42,9 +42,6 @@
           "id": "omarchy.keyboard-layout"
         },
         {
-          "id": "omarchy.agents"
-        },
-        {
           "id": "omarchy.bluetooth"
         },
         {
@@ -58,6 +55,9 @@
         },
         {
           "id": "omarchy.monitor"
+        },
+        {
+          "id": "nag.ratewatch"
         },
         {
           "id": "nag.sysmon"
