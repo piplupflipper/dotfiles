@@ -33,7 +33,16 @@ if [ "${1:-}" = "--check" ]; then
     exit
 fi
 
-[ -d "$dest" ] || omarchy plugin clone omarchy.dock
+if [ ! -d "$dest" ]; then
+    # clone はシェルが読み込んでいる設定を shell.json に書き戻す。git が shell.json を置き換えた直後は
+    # シェルが初期値を読み込んだままのことがあり、そのまま書き戻すと設定が消える (2026-12-13 に発生)。
+    loaded=$(omarchy-shell shell listShellConfig | jq -S .)
+    if [ -z "$loaded" ] || [ "$loaded" != "$(jq -S . "$HOME/.config/omarchy/shell.json")" ]; then
+        echo "シェルが読み込んでいる設定が shell.json と違います。omarchy restart shell のあとでやり直してください" >&2
+        exit 1
+    fi
+    omarchy plugin clone omarchy.dock
+fi
 cp -r "$stage/." "$dest/"
 # 複製した QML は、シェルを起動し直すまで古い内容のまま動く。
 omarchy restart shell
