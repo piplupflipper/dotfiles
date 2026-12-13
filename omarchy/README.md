@@ -91,9 +91,12 @@ omarchy plugin add https://github.com/piyush97/omaswitch.git --enable
 更新するときは `omarchy plugin update piyush.omaswitch` が表示する差分を読んでから承認する。
 OmaSwitch の設定画面にある Alt+Tab の設定ボタンは使わない (`bindings.lua` を書き換えるため)。
 
+Hyprland は 1 つのワークスペースに最大化か全画面のウィンドウを 1 枚しか持てず、2 枚目を最大化すると 1 枚目は元の大きさに戻る。
+`windows_like.lua` は最大化と全画面の状態をウィンドウごとにタグ (`win-maximized`、`win-fullscreen`) で覚え、フォーカスが戻ったときに付け直す。
+
 `windows_like.lua` は、最大化か全画面のウィンドウがあると重なり順とクリック先がフォーカスと食い違う不具合も回避している。
 上流の omacom/omarchy の Issue [16241](https://github.com/omacom/omarchy/issues/16241) と [17724](https://github.com/omacom/omarchy/issues/17724) で、処理は PR [16404](https://github.com/omacom/omarchy/pull/16404) に合わせた。
-上流で修正されたら、`windows_like.lua` の該当するブロックを外す。
+上流で修正されたら、`windows_like.lua` の重なり順の処理を外す。
 
 ## herdr-app
 
