@@ -8,7 +8,7 @@ Omarchy が置いた実ファイルは `<元のファイル名>.omarchy` へ退�
 | ファイル | 内容 |
 | --- | --- |
 | `.config/hypr/input.lua` | キーボード配列 (jp)・タッチパッドの 2 本指スクロール反転 (`natural_scroll = true`)・クリックでだけフォーカスを移す (`follow_mouse = 2`) |
-| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置 (既定から世界時計 `omarchy.elsewhen` を外し、メディア `omarchy.media` と電池残量の %、CPU と RAM の使用率 ([nag.sysmon](#cpu-と-ram-の使用率-nagsysmon)) を足したもの)、dock の非表示、OmaSwitch の有効化も入っている |
+| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置 (既定から世界時計 `omarchy.elsewhen` を外し、メディア `omarchy.media` と電池残量の %、CPU と RAM の使用率 ([nag.sysmon](#cpu-と-ram-の使用率-nagsysmon)) を足し、`omarchy.agents` を [nag.ratewatch](#エージェントのリミット-nagratewatch) に置き換えたもの)、dock の非表示、OmaSwitch の有効化も入っている |
 | `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述)。Alt+F4 など Windows と同じキーを割り当てる (後述) |
 | `.config/hypr/windows_like.lua` | Windows 風のウィンドウ操作 (後述)。`bindings.lua` が読み込む |
 | `.config/hypr/looknfeel.lua` | 透けた背景の後ろをぼかす ([背景の透過と角丸](#背景の透過と角丸)) |
@@ -115,6 +115,22 @@ RAM は `MemTotal` から `MemAvailable` を引いた量の割合で、マウス
 
 中身は `omarchy-plugins/nag.sysmon/` にあり、`.config/omarchy/plugins/nag.sysmon` はそこを指す symlink である。
 Omarchy はプラグインのフォルダの中に symlink があると検査 (`omarchy plugin validate`) で拒むので、フォルダごと symlink する。
+
+## エージェントのリミット (nag.ratewatch)
+
+コーディングエージェントのレートリミットをバーに出す、自作のウィジェットである。
+中身は `omarchy-plugins/nag.ratewatch/` にあり、`nag.sysmon` と同じくフォルダごと symlink する。
+
+- バーには、アカウントごとに一番使用率の高い枠を 1 つだけ、頭文字と % で出す。頭文字は名前から種類 (`claude-` など) を除いて作る
+- 70% 以上は黄、90% 以上は赤にする。取得から 15 分を過ぎた値は薄くする
+- クリックすると、全アカウントの枠、使用率のゲージ、リセットまでの残り時間を並べたカードを開く。右クリックで取り直す
+
+取得は [ratewatch](https://github.com/piplupflipper/ratewatch) に任せる。
+5 分ごとに `ratewatch --once` を実行し、ratewatch が保存する `~/.cache/ratewatch/snapshots.json` を読む。
+ratewatch の TUI などが 5 分以内に取得していれば、実行を見送る。
+アカウントは `~/.config/ratewatch/config.toml` で決まる。一度も取得できていないアカウントは出さない。
+
+標準の `omarchy.agents` は `~/.claude` だけを見ていて、`~/.config/ratewatch/config.toml` のアカウントのリミットを出せないので外した。
 
 ## 背景の透過と角丸
 

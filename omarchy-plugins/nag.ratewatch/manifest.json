@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "nag.ratewatch",
+  "name": "Rate limits",
+  "version": "1.0.0",
+  "author": "nag",
+  "description": "Coding agent rate limits from ratewatch in the bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Rate limits",
+    "description": "Coding agent rate limits from ratewatch",
+    "category": "AI",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

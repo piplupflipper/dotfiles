@@ -12,3 +12,10 @@ hl.layer_rule({
   blur = true,
   ignore_alpha = 0.6,
 })
+
+-- バーから開くカード (メディア、nag.ratewatch など) の後ろもぼかす。
+-- バー自体のぼかしは Omarchy の bar-glassy が掛ける。
+hl.layer_rule({
+  match = { namespace = "^omarchy-bar$" },
+  blur_popups = true,
+})
