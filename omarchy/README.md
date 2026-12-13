@@ -8,7 +8,7 @@ Omarchy が置いた実ファイルは `<元のファイル名>.omarchy` へ退�
 | ファイル | 内容 |
 | --- | --- |
 | `.config/hypr/input.lua` | キーボード配列 (jp)・タッチパッドの 2 本指スクロール反転 (`natural_scroll = true`)・クリックでだけフォーカスを移す (`follow_mouse = 2`) |
-| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置、dock の非表示、OmaSwitch の有効化も入っている |
+| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置 (既定から世界時計 `omarchy.elsewhen` を外したもの)、dock の非表示、OmaSwitch の有効化も入っている |
 | `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述)。Alt+F4 など Windows と同じキーを割り当てる (後述) |
 | `.config/hypr/windows_like.lua` | Windows 風のウィンドウ操作 (後述)。`bindings.lua` が読み込む |
 | `.config/hypr/looknfeel.lua` | 透けた背景の後ろをぼかす ([背景の透過と角丸](#背景の透過と角丸)) |
