@@ -75,6 +75,19 @@ else
     skip "Omarchy ではないため skip"
 fi
 
+# 全画面の上にも出る dock (scripts/omarchy-dock.sh)。シェルを再起動するので、ここでは作らず案内だけする。
+step "全画面でも出る dock"
+if is_omarchy; then
+    if "$REPO_ROOT/scripts/omarchy-dock.sh" --check; then
+        skip "dock (最新)"
+    else
+        warn "dock が無いか、Omarchy の更新で古くなっています。作り直すには:"
+        info "  $REPO_ROOT/scripts/omarchy-dock.sh"
+    fi
+else
+    skip "Omarchy ではないため skip"
+fi
+
 # omarchy/system/ 以下 (/ と同じ構造) は sudo が要るので link では書き込まない。
 # / 側と内容が違うものだけ、導入コマンドを案内する。
 step "Omarchy のシステム設定 (omarchy/system/)"

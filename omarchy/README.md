@@ -104,6 +104,24 @@ Hyprland は 1 つのワークスペースに最大化か全画面のウィン�
 上流の omacom/omarchy の Issue [16241](https://github.com/omacom/omarchy/issues/16241) と [17724](https://github.com/omacom/omarchy/issues/17724) で、処理は PR [16404](https://github.com/omacom/omarchy/pull/16404) に合わせた。
 上流で修正されたら、`windows_like.lua` の重なり順の処理を外す。
 
+## 全画面でも出る dock
+
+Omarchy の dock は、ウィンドウを全画面 (SUPER + F) にすると、画面の端にマウスを寄せても出ない。
+`scripts/omarchy-dock.sh` は、`omarchy plugin clone` で dock の複製 (`<ユーザー名>.dock`) を作り、`scripts/patches/omarchy-dock-fullscreen.patch` を当てて、全画面でも出るようにする。
+最後に Omarchy のシェルを再起動する。
+
+```bash
+scripts/omarchy-dock.sh
+```
+
+Omarchy のシェルは、複製したプラグインに `shell.json` の内容とアプリの一覧を渡さない。
+そのためパッチには、ピン留めなどの設定とアプリの一覧を複製が自分で読む変更も入っている。
+
+複製は Omarchy を更新しても新しくならない。
+`link` は、複製が無いときと、元の dock が変わって複製が古くなったときに、上のコマンドを案内する。
+パッチが当たらなくなったときは、今の複製を残したまま止まる。
+標準の dock に戻すときは `omarchy plugin remove <ユーザー名>.dock` を実行する。
+
 ## 背景の透過と角丸
 
 文字は薄くせず、背景だけを透かす。
