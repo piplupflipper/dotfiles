@@ -1,5 +1,6 @@
 {
   "bar": {
+    "background": "glassy",
     "layout": {
       "center": [
         {
@@ -65,10 +66,15 @@
       ],
       "tray": []
     },
-    "position": "top",
-    "background": "glassy"
+    "position": "top"
   },
   "dock": {
+    "pinned": [
+      "folio",
+      "omarchy-browser",
+      "omarchy-terminal",
+      "omarchy-agent"
+    ],
     "visibility": "hidden"
   },
   "idle": {
