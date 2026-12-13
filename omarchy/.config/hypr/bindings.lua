@@ -62,7 +62,15 @@ for _, d in ipairs(vim_directions) do
 end
 
 -- SUPER + J / K / L と SUPER + ALT + K から追い出した動作の移動先。
-o.bind("SUPER + E", "Toggle window split", hl.dsp.layout("togglesplit"))
+o.bind("SUPER + ALT + E", "Toggle window split", hl.dsp.layout("togglesplit"))
 o.bind("SUPER + F1", "Keybindings", "omarchy-menu-keybindings")
 o.bind("SUPER + ALT + F1", "Tmux keybindings", "omarchy-menu-tmux-keybindings")
 o.bind("SUPER + Y", "Toggle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
+
+-- Windows と同じキー。SUPER + 矢印と SUPER + D は windows_like.lua にある。
+-- SUPER + L (画面ロック) と SUPER + V (クリップボード履歴) は、上の hjkl と Omarchy の貼り付けを優先して変えない。
+o.bind("ALT + F4", "Close window", hl.dsp.window.close())
+o.bind("SUPER + E", "File manager", { omarchy = "files" })
+o.rebind("SUPER + SHIFT + S", "Screenshot region", "omarchy-capture-screenshot region")
+
+require("hypr.windows_like")

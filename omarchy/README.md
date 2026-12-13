@@ -7,9 +7,10 @@ Omarchy が置いた実ファイルは `<元のファイル名>.omarchy` へ退�
 
 | ファイル | 内容 |
 | --- | --- |
-| `.config/hypr/input.lua` | キーボード配列 (jp)・タッチパッドの 2 本指スクロール反転 (`natural_scroll = true`) |
-| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`) |
-| `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述) |
+| `.config/hypr/input.lua` | キーボード配列 (jp)・タッチパッドの 2 本指スクロール反転 (`natural_scroll = true`)・クリックでだけフォーカスを移す (`follow_mouse = 2`) |
+| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置、dock の非表示、OmaSwitch の有効化も入っている |
+| `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述)。Alt+F4 など Windows と同じキーを割り当てる (後述) |
+| `.config/hypr/windows_like.lua` | Windows 風のウィンドウ操作 (後述)。`bindings.lua` が読み込む |
 | `.config/hypr/monitors.lua` | 画面のスケールを 1.2 倍 (`scale = 1.2`、作業領域 1600x900) にし、`GDK_SCALE` を 1 にする。Omarchy の既定 (`auto`) では内蔵の 13.3 インチ 1920x1080 が 1.5 倍になり UI が大きい |
 | `.config/mise/conf.d/xremap.toml` | xremap (キーリマップ) を mise で入れる。hypr 版を 0.15.14 に固定 |
 | `.config/fcitx5/config` | 変換で IME オン、無変換で IME オフ |
@@ -53,10 +54,46 @@ Hyprland のキーバインドはアプリより先にキーを取るので、SU
 
 | 動作 | 既定 | 移動先 |
 | --- | --- | --- |
-| 分割方向の切り替え | SUPER + J | SUPER + E |
+| 分割方向の切り替え | SUPER + J | SUPER + ALT + E |
 | キーバインド一覧 | SUPER + K | SUPER + F1 |
 | tmux のキーバインド一覧 | SUPER + ALT + K | SUPER + ALT + F1 |
 | ワークスペースのレイアウト切り替え | SUPER + L | SUPER + Y |
+
+## Windows 風のウィンドウ操作
+
+ウィンドウを重ねて置く floating ワークスペースを、Windows に近い操作で使うための設定。
+キーは `.config/hypr/bindings.lua` と `.config/hypr/windows_like.lua` にある。
+
+| キー | 動作 | Omarchy の既定 |
+| --- | --- | --- |
+| ALT + TAB / ALT + SHIFT + TAB | 最近使った順に切り替え | 一覧を一周する順に切り替え |
+| ALT + F4 | ウィンドウを閉じる | なし |
+| SUPER + ← / → | 画面の左半分 / 右半分に置く | 隣へフォーカスを移す |
+| SUPER + ↑ | 最大化 | 上へフォーカスを移す |
+| SUPER + ↓ | 最大化か左右半分なら元に戻し、それ以外は最小化 | 下へフォーカスを移す |
+| SUPER + D | 全ウィンドウを隠す。もう一度押すと戻す | なし |
+| SUPER + E | ファイルマネージャ | なし |
+| SUPER + SHIFT + S | 範囲を選んでスクリーンショット | Google マップ |
+
+タイル表示のウィンドウでは、SUPER + 矢印は既定どおりフォーカスを移す。
+画面ロックは SUPER + CTRL + L、クリップボード履歴は SUPER + CTRL + V のまま使う。
+
+初回は次の 2 つを実行する。
+どちらも `$HOME` の状態を変えるコマンドなので、`link` は実行しない (OmaSwitch は無いときに導入コマンドを表示する)。
+
+```bash
+omarchy hyprland workspace layout default floating
+omarchy plugin add https://github.com/piyush97/omaswitch.git --enable
+```
+
+[OmaSwitch](https://github.com/piyush97/omaswitch) は Omarchy のシェルの中で動く第三者のプラグインである。
+2026-12-13 にコミット `c51ee64` のコードを読み、ネットワーク通信が無いことを確かめた。
+更新するときは `omarchy plugin update piyush.omaswitch` が表示する差分を読んでから承認する。
+OmaSwitch の設定画面にある Alt+Tab の設定ボタンは使わない (`bindings.lua` を書き換えるため)。
+
+`windows_like.lua` は、最大化か全画面のウィンドウがあると重なり順とクリック先がフォーカスと食い違う不具合も回避している。
+上流の omacom/omarchy の Issue [16241](https://github.com/omacom/omarchy/issues/16241) と [17724](https://github.com/omacom/omarchy/issues/17724) で、処理は PR [16404](https://github.com/omacom/omarchy/pull/16404) に合わせた。
+上流で修正されたら、`windows_like.lua` の該当するブロックを外す。
 
 ## herdr-app
 

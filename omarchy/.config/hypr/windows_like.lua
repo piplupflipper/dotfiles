@@ -1,0 +1,319 @@
+-- ウィンドウ操作を Windows に近づける。bindings.lua の末尾から読み込む。
+-- 前提は floating ワークスペース (omarchy hyprland workspace layout default floating)。
+-- 経緯と確認方法は omarchy/README.md の「Windows 風のウィンドウ操作」。
+
+local BORDER = 2
+local MINIMIZED = "special:minimized"
+local DESKTOP_TAG = "win-desktop-"
+
+local function dispatch(dispatcher)
+  hl.dispatch(dispatcher)
+end
+
+local function selector(window)
+  return "address:" .. window.address
+end
+
+local function rect(window)
+  return { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
+end
+
+-- 1 px 単位の丸めの差は同じ位置とみなす。
+local function same_rect(a, b)
+  for _, key in ipairs({ "x", "y", "w", "h" }) do
+    if math.abs(a[key] - b[key]) > 2 then
+      return false
+    end
+  end
+  return true
+end
+
+local function set_rect(window, r)
+  dispatch(hl.dsp.window.resize({ x = r.w, y = r.h, relative = false, window = window }))
+  dispatch(hl.dsp.window.move({ x = r.x, y = r.y, relative = false, window = window }))
+end
+
+local function set_maximized(window, on)
+  dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = on and "set" or "unset", window = window }))
+end
+
+----------------------------------------------------------------------
+-- SUPER + 矢印: 左右半分・最大化・元に戻す / 最小化
+-- タイル表示のウィンドウでは、Omarchy の既定どおり隣へフォーカスを移す。
+----------------------------------------------------------------------
+
+-- 半分に寄せる前の位置と、寄せた後の位置。設定の再読み込みで消える。
+local snapped = {}
+
+hl.on("window.close", function(window)
+  if window then
+    snapped[window.address] = nil
+  end
+end)
+
+local function floating_active(direction)
+  local window = hl.get_active_window()
+  if window and window.floating then
+    return window
+  end
+  dispatch(hl.dsp.focus({ direction = direction }))
+end
+
+local function snap(direction)
+  return function()
+    local window = floating_active(direction)
+    if not window or window.fullscreen == 2 then
+      return
+    end
+
+    if window.fullscreen == 1 then
+      set_maximized(window, false)
+    end
+    local current = rect(window)
+    local state = snapped[window.address]
+    local original = state and same_rect(state.to, current) and state.from or current
+
+    -- タイトルバーの有無で使える高さが変わるので、最大化したときの位置から測る。
+    set_maximized(window, true)
+    local area = rect(window)
+    set_maximized(window, false)
+
+    local width = math.floor(area.w / 2) - BORDER
+    local target = { x = area.x, y = area.y, w = width, h = area.h }
+    if direction == "r" then
+      target.x = area.x + area.w - width
+    end
+    set_rect(window, target)
+    snapped[window.address] = { from = original, to = target }
+  end
+end
+
+local function up()
+  local window = floating_active("u")
+  if window and window.fullscreen == 0 then
+    set_maximized(window, true)
+  end
+end
+
+local function down()
+  local window = floating_active("d")
+  if not window then
+    return
+  end
+
+  if window.fullscreen ~= 0 then
+    dispatch(hl.dsp.window.fullscreen({
+      mode = window.fullscreen == 1 and "maximized" or "fullscreen",
+      action = "unset",
+      window = window,
+    }))
+    return
+  end
+
+  local state = snapped[window.address]
+  snapped[window.address] = nil
+  if state and same_rect(state.to, rect(window)) then
+    set_rect(window, state.from)
+  else
+    hl.exec_cmd("omarchy-hyprland-window-minimize " .. window.address)
+  end
+end
+
+o.rebind("SUPER + LEFT", "Snap window to the left half", snap("l"))
+o.rebind("SUPER + RIGHT", "Snap window to the right half", snap("r"))
+o.rebind("SUPER + UP", "Maximize window", up)
+o.rebind("SUPER + DOWN", "Restore or minimize window", down)
+
+----------------------------------------------------------------------
+-- SUPER + D: デスクトップの表示。もう一度押すと元に戻す。
+-- 隠したウィンドウは最小化と同じ場所に置くので、dock からも戻せる。
+----------------------------------------------------------------------
+
+local function set_tag(window, tag, on)
+  dispatch(hl.dsp.window.tag({ tag = (on and "+" or "-") .. tag, window = window }))
+end
+
+local function show_desktop()
+  local workspace = hl.get_active_workspace()
+  if not workspace or workspace.id < 1 then
+    return
+  end
+  local id = tostring(workspace.id)
+  local tag = DESKTOP_TAG .. id
+  local windows = hl.get_workspace_windows(id)
+
+  if #windows > 0 then
+    for _, window in ipairs(windows) do
+      set_tag(window, tag, true)
+      set_tag(window, "omarchy-minimized-from-" .. id, true)
+      dispatch(hl.dsp.window.move({ workspace = MINIMIZED, follow = false, window = window }))
+    end
+    dispatch(hl.dsp.focus({ workspace = id }))
+    return
+  end
+
+  local last
+  for _, window in ipairs(hl.get_windows({ tag = tag })) do
+    set_tag(window, tag, false)
+    if window.workspace and window.workspace.name == MINIMIZED then
+      dispatch(hl.dsp.window.move({ workspace = id, follow = false, window = window }))
+      if not last or window.focus_history_id < last.focus_history_id then
+        last = window
+      end
+    end
+  end
+  if last then
+    dispatch(hl.dsp.focus({ window = selector(last) }))
+    dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = last }))
+  end
+end
+
+o.bind("SUPER + D", "Show desktop", show_desktop)
+
+----------------------------------------------------------------------
+-- 重なり順をフォーカスに合わせる。
+-- Hyprland は、最大化・全画面のウィンドウにフォーカスを移しても、他の floating の
+-- ウィンドウをその上に描き続け、クリックは下のウィンドウへ渡す。
+-- 上流の omacom/omarchy の Issue 16241 と 17724 で、処理は PR 16404 に合わせた。
+-- 上流で修正されたら、このブロックを外す。
+----------------------------------------------------------------------
+
+hl.on("window.active", function(window)
+  if not window or not window.workspace then
+    return
+  end
+
+  if not o.has_tag(window, "omarchy-floating-workspace") then
+    return
+  end
+
+  local windows = hl.get_workspace_windows(tostring(window.workspace.id))
+  if window.fullscreen ~= 0 then
+    for i = #windows, 1, -1 do
+      if windows[i].address ~= window.address then
+        dispatch(hl.dsp.window.alter_zorder({ mode = "bottom", window = windows[i] }))
+      end
+    end
+  elseif window.floating and not window.pinned then
+    for _, other in ipairs(windows) do
+      if other.fullscreen ~= 0 then
+        dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
+        break
+      end
+    end
+  end
+
+  -- 重なり順を変えると、ポインタの下のウィンドウへフォーカスが移ることがある。
+  local active = hl.get_active_window()
+  if not active or active.address ~= window.address then
+    dispatch(hl.dsp.focus({ window = selector(window) }))
+  end
+end)
+
+----------------------------------------------------------------------
+-- 最小化したウィンドウを Alt+Tab などで選んだら、今のワークスペースへ戻す。
+-- Hyprland は、最小化の置き場所 (special ワークスペース) を今の画面に重ねて開く。
+-- 最小化やウィンドウを閉じたときのフォーカス移動では、この置き場所は開かない。
+----------------------------------------------------------------------
+
+hl.on("window.active", function(window)
+  if not window or not window.workspace or window.workspace.name ~= MINIMIZED then
+    return
+  end
+  local address = window.address
+
+  -- フォーカスの処理が終わってから動かす。
+  hl.timer(function()
+    local special = hl.get_active_special_workspace()
+    local target = hl.get_window("address:" .. address)
+    local workspace = hl.get_active_workspace()
+    if not special or special.name ~= MINIMIZED or not target or not workspace then
+      return
+    end
+    dispatch(hl.dsp.window.move({ workspace = tostring(workspace.id), window = target }))
+    dispatch(hl.dsp.focus({ window = selector(target) }))
+    dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+  end, { type = "oneshot", timeout = 1 })
+end)
+
+----------------------------------------------------------------------
+-- Alt+Tab を最近使った順にする (OmaSwitch プラグイン)。
+-- プラグインが無いときは Omarchy の既定のまま残す。
+--
+-- OmaSwitch は、一覧が開いた後に Alt を離したときだけ選択を確定する。
+-- 素早く押して一覧が開く前に離すと、一覧が開いたまま残る。
+-- ここで Alt を見張り、離れていれば、一覧が開くのを待って Enter を送る。
+----------------------------------------------------------------------
+
+local SWITCHER = "piyush.omaswitch"
+local SWITCHER_LAYER = "piyush-omaswitch"
+local POLL_MS = 20
+local OPEN_TIMEOUT_MS = 1500
+-- OmaSwitch が自分で確定した場合に、一覧が閉じるのを待つ時間。
+local SETTLE_MS = 60
+
+local watching = false
+
+local function switcher_open()
+  for _, layer in ipairs(hl.get_layers({ namespace = SWITCHER_LAYER })) do
+    if layer.mapped then
+      return true
+    end
+  end
+  return false
+end
+
+local function press_enter()
+  dispatch(hl.dsp.send_key_state({ mods = "", key = "Return", state = "down" }))
+  dispatch(hl.dsp.send_key_state({ mods = "", key = "Return", state = "up" }))
+end
+
+local function commit_on_release()
+  if watching then
+    return
+  end
+  watching = true
+
+  local seen, waited, settled = false, 0, 0
+  local timer
+  local function stop()
+    watching = false
+    timer:set_enabled(false)
+  end
+
+  timer = hl.timer(function()
+    local open = switcher_open()
+    seen = seen or open
+    waited = waited + POLL_MS
+    -- Esc などで閉じられたか、開かなかった。
+    if (seen and not open) or (not seen and waited > OPEN_TIMEOUT_MS) then
+      stop()
+      return
+    end
+    if not open or hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R") then
+      settled = 0
+      return
+    end
+    settled = settled + POLL_MS
+    if settled > SETTLE_MS then
+      stop()
+      press_enter()
+    end
+  end, { type = "repeat", timeout = POLL_MS })
+end
+
+local function cycle(direction)
+  local command = string.format(
+    "omarchy-shell shell summon %s '{\"mode\":\"cycle\",\"direction\":%d}'", SWITCHER, direction)
+  return function()
+    hl.exec_cmd(command)
+    commit_on_release()
+  end
+end
+
+local manifest = io.open(os.getenv("HOME") .. "/.config/omarchy/plugins/" .. SWITCHER .. "/manifest.json", "r")
+if manifest then
+  manifest:close()
+  o.rebind("ALT + TAB", "Switch to next recent window", cycle(1))
+  o.rebind("ALT + SHIFT + TAB", "Switch to previous recent window", cycle(-1))
+end
