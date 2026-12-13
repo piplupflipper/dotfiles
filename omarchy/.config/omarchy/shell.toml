@@ -1,0 +1,18 @@
+# Omarchy のシェル (バー、メニュー、通知など) の見た目の上書き。
+# テーマの shell.toml より優先され、テーマを変えても残る。
+# 背景だけを透かす。ぼかしは ~/.config/hypr/looknfeel.lua が掛ける。
+
+[menu]
+background-alpha = 0.75
+
+[popups]
+background-alpha = 0.8
+
+[notifications]
+background-alpha = 0.8
+
+[tooltip]
+background-alpha = 0.85
+
+[polkit]
+background-alpha = 0.85

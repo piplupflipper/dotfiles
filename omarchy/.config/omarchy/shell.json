@@ -87,7 +87,7 @@
       "tray": []
     },
     "position": "top",
-    "transparent": false
+    "background": "glassy"
   },
   "dock": {
     "visibility": "hidden"

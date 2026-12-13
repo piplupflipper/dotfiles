@@ -11,6 +11,10 @@ Omarchy が置いた実ファイルは `<元のファイル名>.omarchy` へ退�
 | `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置、dock の非表示、OmaSwitch の有効化も入っている |
 | `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述)。Alt+F4 など Windows と同じキーを割り当てる (後述) |
 | `.config/hypr/windows_like.lua` | Windows 風のウィンドウ操作 (後述)。`bindings.lua` が読み込む |
+| `.config/hypr/looknfeel.lua` | 透けた背景の後ろをぼかす ([背景の透過と角丸](#背景の透過と角丸)) |
+| `.config/omarchy/shell.toml` | メニュー、通知などの背景の透け具合。テーマを変えても残る |
+| `.config/omarchy/themed/herdr-app.json.tpl` | Omarchy のテーマから作る herdr-app の配色に透過を足したもの |
+| `.config/ghostty/config` | ghostty の設定。Omarchy の既定に背景の透過を足したもの |
 | `.config/hypr/monitors.lua` | 画面のスケールを 1.2 倍 (`scale = 1.2`、作業領域 1600x900) にし、`GDK_SCALE` を 1 にする。Omarchy の既定 (`auto`) では内蔵の 13.3 インチ 1920x1080 が 1.5 倍になり UI が大きい |
 | `.config/mise/conf.d/xremap.toml` | xremap (キーリマップ) を mise で入れる。hypr 版を 0.15.14 に固定 |
 | `.config/fcitx5/config` | 変換で IME オン、無変換で IME オフ |
@@ -99,6 +103,27 @@ Hyprland は 1 つのワークスペースに最大化か全画面のウィン�
 上流の omacom/omarchy の Issue [16241](https://github.com/omacom/omarchy/issues/16241) と [17724](https://github.com/omacom/omarchy/issues/17724) で、処理は PR [16404](https://github.com/omacom/omarchy/pull/16404) に合わせた。
 上流で修正されたら、`windows_like.lua` の重なり順の処理を外す。
 
+## 背景の透過と角丸
+
+文字は薄くせず、背景だけを透かす。
+Omarchy の Glassy (`omarchy hyprland window transparency glassy`) は、ブラウザを含む全ウィンドウを文字ごと 75% に薄くするので使わない。
+
+| 対象 | 透け具合を決める場所 |
+| --- | --- |
+| ghostty | `.config/ghostty/config` の `background-opacity` |
+| herdr-app | `.config/omarchy/themed/herdr-app.json.tpl` ([herdr-app](#herdr-app)) |
+| メニュー、ポップアップ、通知、Alt+Tab の一覧 | `.config/omarchy/shell.toml` の `background-alpha` (1 で不透明) |
+| バー | `.config/omarchy/shell.json` の `bar.background` (`glassy`) |
+
+後ろのぼかしは `.config/hypr/looknfeel.lua` が掛ける。
+
+角丸は Omarchy のコマンドで切り替える。
+`$HOME` の状態を変えるコマンドなので、`link` は実行しない。
+
+```bash
+omarchy hyprland corners rounded
+```
+
 ## herdr-app
 
 herdr-app の設定の中身は `windows/herdr-app/README.md` が説明している。
@@ -134,10 +159,24 @@ herdr-app はズーム (`app.zoom_in` など) で `settings.json` を書き直�
 yay -S ttf-hackgen
 ```
 
-`layouts/translucent.json` に切り替えると、ウィンドウの裏の壁紙が透ける。
-Omarchy は Hyprland の blur を切っている (`hyprctl getoption decoration:blur:enabled` が `false`) ので、`window_blur` を指定してもすりガラスにはならない。
+`layouts/glass.json` は Omarchy だけで使う透過レイアウトで、herdr-app 0.1.21 の `main` を複製して次を変えた。
 
-テーマの色は Omarchy の `omarchy-theme-set-herdr-app` が `~/.config/herdr-app/themes/omarchy.json` に書くので、このリポジトリでは管理しない。
+- `theme` を `omarchy` にして、Omarchy のテーマの色に合わせる
+- `window_blur` を `true`、`terminal_opacity` を `0` にする
+- ターミナルの後ろに重なる背景 (`sheet`、`main`、ペイン) を透明な `canvas` にし、ペインの境目を `border` の線で示す
+
+次のコマンドで切り替える。元に戻すときは `glass` を `main` にする。
+
+```bash
+herdr-app do layout.switch '{"name":"glass"}'
+```
+
+herdr-app のアップデートで `main` が変わっても、`glass.json` には反映されない。
+
+テーマの色は Omarchy の `omarchy-theme-set-herdr-app` が `~/.config/herdr-app/themes/omarchy.json` に書く。
+その元になるテンプレートを `.config/omarchy/themed/herdr-app.json.tpl` で上書きし、`background`、`canvas`、`chrome` に透過を足している。
+herdr-app はウィンドウの下地にも `background` を塗るので、全体の透け具合は `background` の末尾 2 桁で変える。
+変えたあとは `omarchy theme refresh` で作り直す。
 
 ## unlink
 
