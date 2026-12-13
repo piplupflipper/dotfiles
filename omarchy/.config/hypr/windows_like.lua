@@ -341,6 +341,14 @@ local OPEN_TIMEOUT_MS = 1500
 local SETTLE_MS = 60
 
 local watching = false
+-- 一覧の中を移動するキー。一覧を出している間だけ有効にする。
+local step_binds = {}
+
+local function set_step_binds(enabled)
+  for _, bind in ipairs(step_binds) do
+    bind:set_enabled(enabled)
+  end
+end
 
 local function switcher_open()
   for _, layer in ipairs(hl.get_layers({ namespace = SWITCHER_LAYER })) do
@@ -351,9 +359,9 @@ local function switcher_open()
   return false
 end
 
-local function press_enter()
-  dispatch(hl.dsp.send_key_state({ mods = "", key = "Return", state = "down" }))
-  dispatch(hl.dsp.send_key_state({ mods = "", key = "Return", state = "up" }))
+local function press(key)
+  dispatch(hl.dsp.send_key_state({ mods = "", key = key, state = "down" }))
+  dispatch(hl.dsp.send_key_state({ mods = "", key = key, state = "up" }))
 end
 
 local function commit_on_release()
@@ -361,11 +369,13 @@ local function commit_on_release()
     return
   end
   watching = true
+  set_step_binds(true)
 
   local seen, waited, settled = false, 0, 0
   local timer
   local function stop()
     watching = false
+    set_step_binds(false)
     timer:set_enabled(false)
   end
 
@@ -385,7 +395,7 @@ local function commit_on_release()
     settled = settled + POLL_MS
     if settled > SETTLE_MS then
       stop()
-      press_enter()
+      press("Return")
     end
   end, { type = "repeat", timeout = POLL_MS })
 end
@@ -399,9 +409,28 @@ local function cycle(direction)
   end
 end
 
+-- 一覧へは矢印キーとして送る。コマンドで動かすと、直後に Alt を離したときに
+-- 確定が先になり、閉じた一覧をもう一度開いてしまう。
+local function step(key, direction)
+  local open_and_step = cycle(direction)
+  return function()
+    if switcher_open() then
+      press(key)
+    else
+      open_and_step()
+    end
+  end
+end
+
 local manifest = io.open(os.getenv("HOME") .. "/.config/omarchy/plugins/" .. SWITCHER .. "/manifest.json", "r")
 if manifest then
   manifest:close()
   o.rebind("ALT + TAB", "Switch to next recent window", cycle(1))
   o.rebind("ALT + SHIFT + TAB", "Switch to previous recent window", cycle(-1))
+
+  step_binds = {
+    hl.bind("ALT + J", step("Down", 1), { description = "Next window in switcher", repeating = true }),
+    hl.bind("ALT + K", step("Up", -1), { description = "Previous window in switcher", repeating = true }),
+  }
+  set_step_binds(false)
 end
