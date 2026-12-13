@@ -8,7 +8,7 @@ Omarchy が置いた実ファイルは `<元のファイル名>.omarchy` へ退�
 | ファイル | 内容 |
 | --- | --- |
 | `.config/hypr/input.lua` | キーボード配列 (jp)・タッチパッドの 2 本指スクロール反転 (`natural_scroll = true`)・クリックでだけフォーカスを移す (`follow_mouse = 2`) |
-| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置 (既定から世界時計 `omarchy.elsewhen` を外し、メディア `omarchy.media` と電池残量の % を足したもの)、dock の非表示、OmaSwitch の有効化も入っている |
+| `.config/omarchy/shell.json` | 放置時のスクリーンセーバーと画面ロックを実質無効化 (`idle.screensaver` / `idle.lock`)。バーの配置 (既定から世界時計 `omarchy.elsewhen` を外し、メディア `omarchy.media` と電池残量の %、CPU と RAM の使用率 ([nag.sysmon](#cpu-と-ram-の使用率-nagsysmon)) を足したもの)、dock の非表示、OmaSwitch の有効化も入っている |
 | `.config/hypr/bindings.lua` | 電源ボタン (`XF86PowerOff`) でスリープ (`systemctl suspend`)。Omarchy の既定はシステムメニューを開く。蓋を閉じたときにロックしない (`switch:on:Lid Switch` を表示の調整だけにする)。ウィンドウ操作に vim 風の hjkl を割り当てる (後述)。Alt+F4 など Windows と同じキーを割り当てる (後述) |
 | `.config/hypr/windows_like.lua` | Windows 風のウィンドウ操作 (後述)。`bindings.lua` が読み込む |
 | `.config/hypr/looknfeel.lua` | 透けた背景の後ろをぼかす ([背景の透過と角丸](#背景の透過と角丸)) |
@@ -74,6 +74,8 @@ Hyprland のキーバインドはアプリより先にキーを取るので、SU
 | ALT + TAB の一覧で ALT を押したまま J / K | 次 / 前のウィンドウを選ぶ | なし |
 | ALT + F4 | ウィンドウを閉じる | なし |
 | SUPER だけを押して離す | アプリの一覧を開く。もう一度押すと閉じる | なし |
+| SUPER + F | 上のバーを残して最大化。画面の端にマウスを寄せると dock も出る | バーも隠す全画面 |
+| SUPER + ALT + F | バーも隠す全画面 | 最大化 |
 | SUPER + ← / → | 画面の左半分 / 右半分に置く | 隣へフォーカスを移す |
 | SUPER + ↑ | 最大化 | 上へフォーカスを移す |
 | SUPER + ↓ | 最大化か左右半分なら元に戻し、それ以外は最小化 | 下へフォーカスを移す |
@@ -104,23 +106,15 @@ Hyprland は 1 つのワークスペースに最大化か全画面のウィン�
 上流の omacom/omarchy の Issue [16241](https://github.com/omacom/omarchy/issues/16241) と [17724](https://github.com/omacom/omarchy/issues/17724) で、処理は PR [16404](https://github.com/omacom/omarchy/pull/16404) に合わせた。
 上流で修正されたら、`windows_like.lua` の重なり順の処理を外す。
 
-## 全画面でも出る dock
+## CPU と RAM の使用率 (nag.sysmon)
 
-Omarchy の dock は、ウィンドウを全画面 (SUPER + F) にすると、画面の端にマウスを寄せても出ない。
-`scripts/omarchy-dock.sh` は、`omarchy plugin clone` で dock の複製 (`<ユーザー名>.dock`) を作り、`scripts/patches/omarchy-dock-fullscreen.patch` を当てて、全画面でも出るようにする。
-最後に Omarchy のシェルを再起動する。
+バーの電池残量の隣に CPU と RAM の使用率を出す、自作のウィジェットである。
+`/proc/stat` と `/proc/meminfo` を 2 秒ごとに読む。
+RAM は `MemTotal` から `MemAvailable` を引いた量の割合で、マウスを載せると量を GiB で出す。
+クリックすると btop を開く。
 
-```bash
-scripts/omarchy-dock.sh
-```
-
-Omarchy のシェルは、複製したプラグインに `shell.json` の内容とアプリの一覧を渡さない。
-そのためパッチには、ピン留めなどの設定とアプリの一覧を複製が自分で読む変更も入っている。
-
-複製は Omarchy を更新しても新しくならない。
-`link` は、複製が無いときと、元の dock が変わって複製が古くなったときに、上のコマンドを案内する。
-パッチが当たらなくなったときは、今の複製を残したまま止まる。
-標準の dock に戻すときは `omarchy plugin remove <ユーザー名>.dock` を実行する。
+中身は `omarchy-plugins/nag.sysmon/` にあり、`.config/omarchy/plugins/nag.sysmon` はそこを指す symlink である。
+Omarchy はプラグインのフォルダの中に symlink があると検査 (`omarchy plugin validate`) で拒むので、フォルダごと symlink する。
 
 ## 背景の透過と角丸
 

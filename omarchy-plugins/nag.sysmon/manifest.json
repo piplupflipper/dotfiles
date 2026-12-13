@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "nag.sysmon",
+  "name": "System usage",
+  "version": "1.0.0",
+  "author": "nag",
+  "description": "CPU and memory usage in the bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "System usage",
+    "description": "CPU and memory usage in percent",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

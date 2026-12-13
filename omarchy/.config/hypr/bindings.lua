@@ -73,6 +73,11 @@ o.bind("ALT + F4", "Close window", hl.dsp.window.close())
 o.bind("SUPER + E", "File manager", { omarchy = "files" })
 o.rebind("SUPER + SHIFT + S", "Screenshot region", "omarchy-capture-screenshot region")
 
+-- SUPER + F は、上のバーを残す最大化にする。バーも隠す全画面は SUPER + ALT + F へ移す (既定と逆)。
+-- 最大化なら、画面の端にマウスを寄せると dock も出る。
+o.rebind("SUPER + F", "Maximize", hl.dsp.window.fullscreen({ mode = "maximized" }))
+o.rebind("SUPER + ALT + F", "Full screen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+
 -- SUPER だけを押して離すとアプリの一覧を開く。もう一度押すと閉じる。
 -- 離したときに動くバインドは、間にほかのキーやマウスのボタンを使うと動かない。
 -- 左 SUPER は名前 (SUPER_L) では反応しなかったので、キーコード 133 で指定する。
