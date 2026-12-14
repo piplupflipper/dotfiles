@@ -426,8 +426,9 @@
             ],
           },
           // ここから下の版は 2026-12-14 時点の最新のタグ。
-          // lua、c、yaml のクエリは後に書いた定義を優先する並びだが、拡張機能は先に書いた定義を採る。
-          // このため lua と c の関数名と定数は変数の色に、yaml の鍵は文字列の色になる（cpp も、c から継ぐ定義は同じ）
+          // lua、c、yaml のクエリは後に書いた定義を優先する並びなので、"precedence": "last" を書く（拡張機能の既定は "first"）。
+          // 書かないと、lua と c の関数名と定数が変数の色に、yaml の鍵が文字列の色になる。
+          // この項目は vi-imitation の 8cb1c81（2026-12-14）からあり、それより前の版はこの項目のあるパーサを使わない
           // シェルスクリプト。.sh の種類は sh、.bash の種類は bash で、どちらも同じ文法で読む
           "bash": {
             "repo": "https://github.com/tree-sitter/tree-sitter-bash",
@@ -443,6 +444,7 @@
             "repo": "https://github.com/tree-sitter-grammars/tree-sitter-yaml",
             "version": "v0.7.2",
             "fileTypes": ["yaml"],
+            "precedence": "last",
           },
           "toml": {
             "repo": "https://github.com/tree-sitter-grammars/tree-sitter-toml",
@@ -463,21 +465,25 @@
             "repo": "https://github.com/tree-sitter-grammars/tree-sitter-lua",
             "version": "v0.5.0",
             "fileTypes": ["lua"],
+            "precedence": "last",
           },
           "c": {
             "repo": "https://github.com/tree-sitter/tree-sitter-c",
             "version": "v0.24.2",
             "fileTypes": ["c"],
+            "precedence": "last",
           },
-          // C++ の queries/highlights.scm は C++ に固有の部分だけなので、C の定義を後ろに継ぐ
+          // C++ の queries/highlights.scm は C++ に固有の部分だけなので、C の定義を継ぐ。
+          // 後に書いた定義が優先されるので、C の定義を先に、C++ の定義を後に並べる
           "cpp": {
             "repo": "https://github.com/tree-sitter/tree-sitter-cpp",
             "version": "v0.23.4",
             "fileTypes": ["cpp"],
             "queries": [
-              "queries/highlights.scm",
               { "parser": "c", "file": "queries/highlights.scm" },
+              "queries/highlights.scm",
             ],
+            "precedence": "last",
           },
         },
       },
