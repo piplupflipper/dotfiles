@@ -24,9 +24,18 @@ if string match -qr '^[0-3]\.' -- $version
 end
 
 # 基本
-# 絶対パスを書くと mise の neovim パス変動 (バージョン更新) で壊れる。
-# `nvim` だけ指定して PATH 解決 (mise shim / apt 版 / その他) に任せる
-set -gx EDITOR nvim
+# 標準エディタは vi-imitation (piplupflipper/vi-imitation) にする (#33)。
+# vi-imitation の make install が ~/.local/bin/vi-imitation に、配布物の current を指す symlink を置く。
+# hc run で起動したターミナルは herdr-core の環境を継ぎ、PATH に ~/.local/bin があるとは限らない (herdr-app-copy-mode の冒頭) ので、絶対パスで指す。
+# symlink の先は make install が張り替えるので、vi-imitation の版が変わってもこのパスは変わらない。
+# vi-imitation を入れていないホストでは nvim にする。nvim は絶対パスを書くと mise の neovim パス変動
+# (バージョン更新) で壊れるので、`nvim` だけ指定して PATH 解決 (mise shim / apt 版 / その他) に任せる。
+if test -x $HOME/.local/bin/vi-imitation
+    set -gx EDITOR $HOME/.local/bin/vi-imitation
+else
+    set -gx EDITOR nvim
+end
+set -gx VISUAL $EDITOR
 
 # nvim のメモリ上限 -------------------------------------------
 # systemd の user インスタンスがある Linux では、nvim を cgroup の scope の下で起動し、
@@ -35,7 +44,7 @@ set -gx EDITOR nvim
 # 2026-11-14 にホストが応答しなくなった。earlyoom も systemd-oomd も止めなかった。
 # 上限は NVIM_MEMORY_MAX で変えられ、既定は 2G。0 か空文字列なら上限を付けない。
 # swap へ逃がすと上限に届く前にホスト全体が重くなるので、MemorySwapMax=0 にする。
-# EDITOR=nvim で git などから直接起動される nvim は、この関数を通らない。
+# vi-imitation の無いホストで EDITOR=nvim のとき、git などから直接起動される nvim は、この関数を通らない。
 function nvim --description 'nvim をメモリ上限付きの scope で起動する'
     set -l limit 2G
     set -q NVIM_MEMORY_MAX; and set limit $NVIM_MEMORY_MAX
@@ -259,9 +268,16 @@ end
 
 # abbr ----------------------------------------
 # 基本
-abbr -a vi nvim
-abbr -a ゔぃ nvim
-abbr -a view nvim -R
+# vi は EDITOR と同じエディタ (vi-imitation か nvim) を開く。nvim は nvim と打てば開ける
+if test "$EDITOR" = nvim
+    abbr -a vi nvim
+    abbr -a ゔぃ nvim
+    abbr -a view nvim -R
+else
+    abbr -a vi vi-imitation
+    abbr -a ゔぃ vi-imitation
+    abbr -a view vi-imitation -R
+end
 abbr -a :q exit
 abbr -a cd pushd
 abbr -a po popd
