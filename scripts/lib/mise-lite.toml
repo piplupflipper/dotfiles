@@ -9,7 +9,7 @@
 #
 # 名前は config.toml の左辺と同じに書く (backend 付きはそのまま)。
 # 残すのは、fish と git の設定が参照するもの (delta / eza / gh / ghq / glab / gwq / keifu / nvim)、
-# 単体バイナリで小さいもの (ripgrep / shellcheck / taplo / uv) と、node / python / herdr。
+# 単体バイナリで小さいもの (ripgrep / shellcheck / shfmt / taplo / uv) と、node / python / herdr。
 [settings]
 disable_tools = [
   "aqua:JohnnyMorganz/StyLua",
