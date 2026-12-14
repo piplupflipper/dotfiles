@@ -143,7 +143,7 @@ split_horizontal = "prefix+double_quote"
 reload_config = "prefix+r"
 resize_mode = "prefix+shift+r"
 
-# スクロールバック履歴をエディタ ($EDITOR = nvim) で開く: tmux の prefix C-p
+# スクロールバック履歴をエディタ ($EDITOR) で開く: tmux の prefix C-p
 # (capture-pane → nvim popup) 相当の herdr 組み込み機能。
 edit_scrollback = "prefix+ctrl+p"
 

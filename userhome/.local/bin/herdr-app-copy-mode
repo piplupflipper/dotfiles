@@ -59,6 +59,10 @@ switch (path basename -- $editor[1])
         $editor -c 'setlocal buftype=nofile noswapfile' \
             -c 'nnoremap <buffer> q <cmd>qa!<CR>' \
             -c 'normal G' -- $tmp
+    case vi-imitation
+        # vi-imitation には nvim の -c も buftype も無いので、読み取り専用 (-R) で末尾 (+) から開く。
+        # 書き換えなければ :q で閉じられる。書き換えて捨てるなら :q! で閉じる
+        $editor -R + -- $tmp
     case '*'
         $editor $tmp
 end

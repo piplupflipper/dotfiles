@@ -34,8 +34,18 @@ if [ -z "$LS_COLORS" ] && command -v dircolors >/dev/null 2>&1; then
 fi
 export LS_COLORS="$LS_COLORS:di=1;38;2;132;160;198:ln=1;38;2;137;184;194:ow=1;4;38;2;132;160;198:tw=1;4;38;2;132;160;198"
 
+# 標準エディタは vi-imitation にする (#33)。vi-imitation を入れていないホストでは nvim にする。
+# 絶対パスで指す理由は config.common.fish の EDITOR の節に書いた
+if [ -x "$HOME/.local/bin/vi-imitation" ]; then
+    export EDITOR="$HOME/.local/bin/vi-imitation"
+    alias vi=vi-imitation
+else
+    export EDITOR=nvim
+    alias vi=nvim
+fi
+export VISUAL="$EDITOR"
+
 # alias
-alias vi=nvim
 alias f=fish
 alias t=tmux
 # main セッションへの attach / 不在なら作成 (複数端末から接続しても同じセッションを共有)
