@@ -321,6 +321,24 @@
     "Dockerfile": "dockerfile",
     "Containerfile": "dockerfile",
     ".dockerfile": "dockerfile",
+    ".mts": "typescript",
+    ".cts": "typescript",
+    // json にすると、保存の前の整形が 1 行 1 件の形を崩しうるので、別の種類にする
+    ".jsonl": "jsonl",
+    ".sql": "sql",
+    ".mk": "make",
+    "GNUmakefile": "make",
+    "makefile": "make",
+    ".gitignore": "gitignore",
+    ".dockerignore": "gitignore",
+    ".ini": "dosini",
+    ".npmrc": "dosini",
+    ".editorconfig": "editorconfig",
+    ".gitconfig": "gitconfig",
+    ".gitmodules": "gitconfig",
+    ".service": "systemd",
+    ".timer": "systemd",
+    ".socket": "systemd",
   },
 
   "extensions": {
@@ -484,6 +502,48 @@
               "queries/highlights.scm",
             ],
             "precedence": "last",
+          },
+          // <style> と <script> の中は、別の言語としては読まないので色が付かない
+          "html": {
+            "repo": "https://github.com/tree-sitter/tree-sitter-html",
+            "version": "v0.23.2",
+            "fileTypes": ["html"],
+          },
+          "css": {
+            "repo": "https://github.com/tree-sitter/tree-sitter-css",
+            "version": "v0.25.0",
+            "fileTypes": ["css"],
+          },
+          "make": {
+            "repo": "https://github.com/tree-sitter-grammars/tree-sitter-make",
+            "version": "v1.1.1",
+            "fileTypes": ["make"],
+            "precedence": "last",
+          },
+          // 生成したパーサはタグに無く、公開用のブランチ gh-pages にだけあるので、そのコミットに固定する（v0.3.13 に当たる）
+          "sql": {
+            "repo": "https://github.com/DerekStride/tree-sitter-sql",
+            "version": "2d088525f3f986108d969dab526a0d7129281e24",
+            "fileTypes": ["sql"],
+            "precedence": "last",
+          },
+          // 見出しと「名前 = 値」とコメントだけの書式をまとめて受け持つ。
+          // .gitignore は、公式の文法にハイライトのクエリが無いので、コメントの色だけをこの文法で付ける
+          "ini": {
+            "repo": "https://github.com/justinmk/tree-sitter-ini",
+            "version": "v1.4.0",
+            "fileTypes": ["dosini", "systemd", "gitconfig", "editorconfig", "gitignore"],
+          },
+          "gomod": {
+            "repo": "https://github.com/camdencheek/tree-sitter-go-mod",
+            "version": "v1.1.0",
+            "fileTypes": ["gomod"],
+          },
+          // 同梱の JSON の文法は json と jsonc だけを受け持つので、jsonl のために同じ文法を足す
+          "jsonl": {
+            "repo": "https://github.com/tree-sitter/tree-sitter-json",
+            "version": "v0.24.8",
+            "fileTypes": ["jsonl"],
           },
         },
       },
