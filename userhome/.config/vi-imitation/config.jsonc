@@ -57,6 +57,27 @@
       // 既定の <Leader>gV は既定のブランチ（origin/HEAD、origin/main など）との merge-base と比べるので、別のブランチへ MR を出すときに使う。
       // 説明は docs/usage.md の「ブランチとの差分があるファイルを見比べる」にある。使うときはコメントを外す
       // "<Leader>gm": { "command": "git.changes", "args": "origin/develop..." },
+
+      // LSP と DAP の操作を、VS Code の既定のキー（Windows と Linux）と同じ F キーに割り当てる（2026-12-14 に足した。#628）。
+      // 本体の既定のキー（<Leader>l? と <Leader>d? の一覧）はそのまま使える。説明は docs/usage.md の「LSP と DAP の既定のキー」にある
+      "<F5>": { "action": "debug.continue" }, // デバッグを始める、続行する
+      "<S-F5>": { "action": "debug.terminate" }, // デバッグを終える
+      "<C-S-F5>": { "action": "debug.restart" }, // デバッグをやり直す
+      "<F6>": { "action": "debug.pause" }, // 一時停止する
+      "<F9>": { "action": "breakpoint.toggle" }, // ブレークポイントを切り替える
+      "<F10>": { "action": "debug.stepOver" }, // ステップオーバー
+      "<F11>": { "action": "debug.stepIn" }, // ステップイン
+      "<S-F11>": { "action": "debug.stepOut" }, // ステップアウト
+      "<F12>": { "action": "definition" }, // 定義へ移る
+      // 定義をポップアップで見る。VS Code の Peek Definition は、Windows が Alt+F12、Linux が Ctrl+Shift+F10 なので、両方に割り当てる
+      "<A-F12>": { "action": "peek.definition" },
+      "<C-S-F10>": { "action": "peek.definition" },
+      "<C-F12>": { "action": "implementation" }, // 実装へ移る
+      "<S-F12>": { "action": "references" }, // 参照の一覧
+      // 名前を変える。コマンドラインに :rename と空白を入れて止まるので、新しい名前を打って <CR> で実行する
+      "<F2>": ":rename ",
+      "<F8>": { "action": "diagnostic.next" }, // 次の診断へ移る
+      "<S-F8>": { "action": "diagnostic.prev" }, // 前の診断へ移る
     },
   },
 
