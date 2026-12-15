@@ -314,6 +314,9 @@
     "MrDraftToggle": { "command": "mrreview.draftToggle" },
     "MrDraftPublish": { "command": "mrreview.draftPublish" },
     "MrDraftDiscard": { "command": "mrreview.draftDiscard" },
+    // Python のクリーンアーキテクチャの層の構造を図にする（piplupflipper/archview-vi）。
+    // 設定（extensions.settings.archview）は README の既定のままで足りるので書かない
+    "ArchGraph": { "command": "archview.graph" },
   },
 
   // 本体の既定の表に無い拡張子のファイルの種類（下の整形ツールと色コードの着色の fileTypes に使う）。名前は nvim の filetype にそろえた
