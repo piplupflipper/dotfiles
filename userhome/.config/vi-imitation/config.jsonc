@@ -53,6 +53,18 @@
       // Markdown の装飾の描画を切り替える（nvim の <leader>mt、:RenderMarkdown toggle に当たる。2026-12-04 に足した）。
       // 説明は docs/usage.md の Markdown の描画の節にある。記号や色を変えるときは extensions.settings.markdown に書く
       "<Leader>mt": { "command": "markdown.render.toggle" },
+      // いまのタブを新しいペインへ切り出す（:tab.split。2026-12-15 に足した）。
+      // <C-w>v と <C-w>s は Vim の縦と横の分割、<C-w>% と <C-w>" は tmux の右と下の分割と同じキーである。<C-w>H は左に切り出す。
+      // <C-w>m と <C-w>M は、:tab.send と :tab.sendall をコマンドラインに打った状態で止まる。
+      // 相手のペインが 1 つならそのまま <CR>、複数なら :ls の client の番号を打つか <Tab> で補う。
+      // 説明は docs/usage.md の「同じ window の複数の client」にある
+      "<C-w>v": { "command": "tab.split" },
+      "<C-w>s": { "command": "tab.split", "args": "down" },
+      "<C-w>%": { "command": "tab.split" },
+      "<C-w>\"": { "command": "tab.split", "args": "down" },
+      "<C-w>H": { "command": "tab.split", "args": "left" },
+      "<C-w>m": ":tab.send ",
+      "<C-w>M": ":tab.sendall ",
       // 下の <Leader>gm は、origin/develop と HEAD の merge-base との差分があるファイルの一覧を開く（:git.changes origin/develop... に当たる）。
       // 既定の <Leader>gV は既定のブランチ（origin/HEAD、origin/main など）との merge-base と比べるので、別のブランチへ MR を出すときに使う。
       // 説明は docs/usage.md の「ブランチとの差分があるファイルを見比べる」にある。使うときはコメントを外す
@@ -92,6 +104,8 @@
     // 浮かべる窓、メッセージ、印の列、行番号の列には背景の色を付けない
     // （iceberg の背景の色が、透過した背景の上で帯に見えるため）。文字の色は iceberg と同じにする
     "popup": { "fg": "#c6c8d1" },
+    // インサートモードの補完の一覧の補足（引数の形と import 先）は、名前（popup の #c6c8d1）より暗い iceberg の Comment の色（#6b7089）にする
+    "popup.detail": { "fg": "#6b7089" },
     "message.warning": { "fg": "#e27878" },
     "message.error": { "fg": "#e27878" },
     // タブの行のいまのタブは、ほかのタブ（iceberg の TabLine。#0f1117 の上の #3e445e）と見分けやすいように、
@@ -225,6 +239,11 @@
   "commandLine": { "completeMode": "longest:full,full", "completeIgnoreCase": true, "popup": true },
   "completionMenu": { "height": 12 },
 
+  // 見比べや拡張機能のペインで client が複数あるときに、:qa! で同じ server のすべての client を一度に終える
+  // （本体の既定は、打った client のタブだけ。2026-12-10 に有効にした）。
+  // :wqa と :xa は、ほかの client のタブも含めてすべてのバッファを書き出す。説明は docs/usage.md の「タブとジャンプ」にある
+  "quitAll": { "allClients": true },
+
   // 直前の検索のパターンに一致する範囲に色を付ける（:set hlsearch に当たる。本体の既定は Vim と同じく付けない）。
   // 色は :nohlsearch で次の検索まで消せる。<C-l> で消すには、keymap の normal に "<C-l>": { "command": "search.clearHighlight" } と書く
   // / と ? は、打つたびに次の一致へ画面を動かして色を付ける（:set incsearch に当たり、常に行う）。
@@ -297,12 +316,15 @@
     "tabnew": { "command": "tab.new" },
     // :enew は Neovim の :enew に当たる。本体はバッファ 1 つをタブ 1 つで持つので、元のタブを残して名前の無い空のタブを開く
     "enew": { "command": "tab.new" },
+    // :SaveWithoutFormat は、保存の前の整形をせずに、いまのファイルを書き出す（整形するのは :w）
+    "SaveWithoutFormat": { "command": "buffer.saveWithoutFormat" },
     // MR の差分レビュー（piplupflipper/mrreview-vi）。nvim の mrreview.nvim と同じ名前で呼ぶ。:MrReview! は :MrReviewAll に当たる
     "MrReview": { "command": "mrreview.start" },
     "MrReviewAll": { "command": "mrreview.startAll" },
     "MrReviewScope": { "command": "mrreview.scope" },
     "MrReviewFiles": { "command": "mrreview.files" },
     "MrReviewTree": { "command": "mrreview.tree" },
+    "MrReviewLayout": { "command": "mrreview.layout" },
     "MrReviewNext": { "command": "mrreview.next" },
     "MrReviewPrev": { "command": "mrreview.prev" },
     "MrReviewClose": { "command": "mrreview.close" },
@@ -314,9 +336,12 @@
     "MrDraftToggle": { "command": "mrreview.draftToggle" },
     "MrDraftPublish": { "command": "mrreview.draftPublish" },
     "MrDraftDiscard": { "command": "mrreview.draftDiscard" },
-    // Python のクリーンアーキテクチャの層の構造を図にする（piplupflipper/archview-vi）。
-    // 設定（extensions.settings.archview）は README の既定のままで足りるので書かない
+    // Python のクリーンアーキテクチャの層の間の import を図にする（piplupflipper/archview-vi）。:ArchGraph で右に、:ArchGraph down と :ArchGraph left で下と左に開く。:ArchGraph overview で全体の俯瞰、図の中の <CR> でファイルを開く、+ と - で深さ、o で図と俯瞰の切り替え
     "ArchGraph": { "command": "archview.graph" },
+    // Python の変更が触れた関数を、層の外側から順に止める場所の一覧にする（piplupflipper/layertrace-vi。2026-12-18 に足した）。
+    // :LayerTrace diff [基準] と :LayerTrace file で一覧を作り、:LayerTrace break でブレークポイントを置き、:LayerTrace clear で置いた分を消す。
+    // :LayerTrace scratch は、カーソルの関数を呼ぶ pytest の雛形を作る。一覧の中では x で外す、b で置く、c で消す、s で雛形
+    "LayerTrace": { "command": "layertrace.trace" },
   },
 
   // 本体の既定の表に無い拡張子のファイルの種類（下の整形ツールと色コードの着色の fileTypes に使う）。名前は nvim の filetype にそろえた
@@ -857,6 +882,9 @@
           { "id": "debugpyPort", "type": "promptString", "description": "debugpy のポート", "default": "5678" },
           { "id": "remoteRoot", "type": "promptString", "description": "remoteRoot", "default": "/app" },
         ],
+        // 構成を別のファイルからも読む（2026-12-18 に足した）。ファイルが無いホストでは、何も知らせずに読み飛ばし、ここの構成だけが候補になる。
+        // 説明は docs/usage.md の「構成を別のファイルに書く」にある
+        "configurationFiles": ["~/.config/vi-imitation/overlay/dap-configurations.jsonc"],
         // デバッグの情報のペイン（<leader>du で開け閉めする）。既定は nvim-dap-view の既定（開け閉めは手で、最初は watches、下に 25%）で、
         // ここはオーナーの nvim の値（始めたら開き、すべて終わったら閉じ、最初は scopes）にした。
         // ペインの中では <Tab> と <S-Tab>（と ]v、[v）で区画を回し、区画の名前の後の [S] などのキーで直に移る
