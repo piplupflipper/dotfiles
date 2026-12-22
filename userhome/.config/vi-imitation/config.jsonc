@@ -402,6 +402,9 @@
           {"kind": "test", "name": "frontend tests", "description": "Vitest / Playwright のテスト全体", "patterns": ["frontend/__tests__/**", "**/frontend/__tests__/**", "frontend/**/__tests__/**", "**/frontend/**/__tests__/**", "frontend/*.test.*", "**/frontend/*.test.*", "frontend/**/*.test.*", "**/frontend/**/*.test.*", "frontend/*.spec.*", "**/frontend/*.spec.*", "frontend/**/*.spec.*", "**/frontend/**/*.spec.*", "frontend/e2e/**", "**/frontend/e2e/**", "frontend/src/test/**", "**/frontend/src/test/**", "frontend/vitest.setup.*", "**/frontend/vitest.setup.*"]},
           {"kind": "project", "name": "infrastructure/**", "description": "infrastructure全体", "patterns": ["infrastructure/**", "**/infrastructure/**"]},
         ],
+        // スコープを別のファイルからも読む。公開できないリポジトリのスコープを overlay に置く。ファイルが無いホストでは、何も知らせずに読み飛ばす。
+        // 説明は mrreview-vi の README の「スコープを別のファイルに書く」にある
+        "scopeFiles": ["~/.config/vi-imitation/overlay/mrreview-scopes.jsonc"],
         // 変更ファイルの木（:MrReviewTree で開閉する）。open はレビューを始めたときに開くか、size は幅（百分率）
         "tree": { "open": true, "size": 10 },
         // レビューを始めたときに、変更ファイルをすべてタブで開くか（変更の大きい MR では始めるのが遅くなりうる）
