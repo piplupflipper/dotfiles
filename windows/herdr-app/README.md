@@ -178,6 +178,12 @@ Enter キーの名前は herdr-app のバージョンで違う。
 0.1.20 では逆に `enter` と書き、`alt-return` は無視された (2026-12-04 に確認)。
 どちらのバージョンでも alt+Enter が効くように、`alt-enter` と `alt-return` の両方を書いてある。
 
+`f2` と `f11` は、`keys.json` の `terminal` セクションで `terminal` を割り当て、ターミナルで動くプログラムに渡す。
+vi-imitation が `<F2>` を `:rename`、`<F11>` をデバッグのステップインに使うためである。
+`terminal` セクションは、ターミナルにフォーカスがあるときに `global` より優先される (設定フォルダの `AGENTS.md` の「Keys: `keys.json`」節)。
+このため `f2` (`tab.rename`) と `f11` (`window.maximize`) が効くのは、サイドバーなどターミナル以外にフォーカスがあるときだけである。
+ターミナルにフォーカスがあるときは、最大化に `alt-enter`、タブ名の変更に `ctrl-b ,` を使う。
+
 ### 移せなかったキー
 
 herdr-app 0.1.18 の `herdr-app commands` に対応するコマンドが無く、次のキーは移していない。
