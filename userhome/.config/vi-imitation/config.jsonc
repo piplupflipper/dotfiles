@@ -696,6 +696,19 @@
             "when": { "npm": { "package": "typescript", "version": ">=7.0.0-0" } },
             "formatOnSave": false,
           },
+          // HTML は vscode-html-language-server（2026-12-24 に足した）。属性の名前と値、<style> の中の CSS を補完する。タグは上の snippets の候補と 1 つの一覧に出る。
+          // この言語サーバーは、snippetSupport を true と名乗らないと補完を返さない。整形の機能も持つが、HTML は保存の前に整形しない
+          "html": {
+            "fileTypes": ["html"],
+            "command": "vscode-html-language-server",
+            "args": ["--stdio"],
+            "rootMarkers": ["package.json", ".git"],
+            "mise": "npm:vscode-langservers-extracted@4.10.0",
+            "snippetSupport": true,
+            // css を書かないと、<style> の中の CSS の検査が言語サーバーの中で失敗する
+            "settings": { "css": { "validate": true } },
+            "formatOnSave": false,
+          },
         },
         // true にすると、PATH に無い言語サーバーを、案内する代わりに mise に入れさせてから起動する
         "autoInstall": false,
@@ -931,6 +944,7 @@
         { "on": "filetype", "pattern": "typescriptreact" },
         { "on": "filetype", "pattern": "javascript" },
         { "on": "filetype", "pattern": "javascriptreact" },
+        { "on": "filetype", "pattern": "html" },
       ],
     },
   },
