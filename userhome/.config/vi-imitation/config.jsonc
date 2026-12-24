@@ -239,6 +239,16 @@
   "commandLine": { "completeMode": "longest:full,full", "completeIgnoreCase": true, "popup": true },
   "completionMenu": { "height": 12 },
 
+  // インサートモードの補完の候補に、VS Code の形式のスニペットを加える（nvim の blink.cmp の snippets の候補に当たる。2026-12-24 に足した）。
+  // ファイルは、nvim の lazy.nvim が入れる friendly-snippets のものを使う。nvim のプラグインを入れていないホストでは、起動の後に設定の誤りとして知らせる。
+  // Markdown では、HTML のタグを < から打ったときだけ出す（requireAngleBracket）。確定した後は <Tab> と <S-Tab> で入力位置を移る。
+  // 説明は docs/usage.md の「スニペット」にある
+  "snippets": [
+    { "path": "~/.local/share/nvim/lazy/friendly-snippets/snippets/html.json", "fileTypes": ["html"] },
+    { "path": "~/.local/share/nvim/lazy/friendly-snippets/snippets/html.json", "fileTypes": ["markdown"], "requireAngleBracket": true },
+    { "path": "~/.local/share/nvim/lazy/friendly-snippets/snippets/markdown.json", "fileTypes": ["markdown"] },
+  ],
+
   // 見比べや拡張機能のペインで client が複数あるときに、:qa! で同じ server のすべての client を一度に終える
   // （本体の既定は、打った client のタブだけ。2026-12-10 に有効にした）。
   // :wqa と :xa は、ほかの client のタブも含めてすべてのバッファを書き出す。説明は docs/usage.md の「タブとジャンプ」にある
@@ -346,6 +356,10 @@
     // :LayerTrace scratch は、カーソルの関数を呼ぶ pytest の雛形を作る。一覧の中では x で外す、b で置く、c で消す、s で雛形
     "LayerTrace": { "command": "layertrace.trace" },
   },
+
+  // <C-a> で次の語に、<C-x> で前の語に替える語の組（2026-12-24 に足した）。書いた組は、本体の既定の組（true と false）を置き換える。
+  // 大文字と小文字の形は保つ（True は False）。説明は docs/usage.md の「数値、日付、語の増減」にある
+  "increment": { "words": [["true", "false"], ["yes", "no"], ["on", "off"]] },
 
   // 本体の既定の表に無い拡張子のファイルの種類（下の整形ツールと色コードの着色の fileTypes に使う）。名前は nvim の filetype にそろえた
   "fileTypes": {
