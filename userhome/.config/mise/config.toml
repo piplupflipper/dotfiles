@@ -34,6 +34,8 @@ go = "1.26.3"
 mc = "RELEASE.2025-08-13T08-35-41Z"
 neovim = "latest"
 node = "26.1.0"
+# vi-imitation の acp 拡張機能 (選んだ範囲を Claude に質問する <Leader>k) が起動する、Claude の ACP アダプター
+"npm:@agentclientprotocol/claude-agent-acp" = "0.119.2"
 "npm:@vtsls/language-server" = "0.3.0"
 "npm:bash-language-server" = "5.6.0"
 "npm:fish-lsp" = "1.1.4"
