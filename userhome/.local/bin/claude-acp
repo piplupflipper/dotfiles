@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Claude の ACP アダプター (claude-agent-acp。mise で入れる) を、使うアカウントを選んで起動する。
+#
+# vi-imitation の acp 拡張機能 (ビジュアルモードの <Leader>k) が、設定の extensions.settings.acp.agent.command から呼ぶ。
+# エディタは claude-profile を通さずに起動するので、そのままでは常に ~/.claude のアカウントになる。
+#
+# 使うプロファイル (~/.claude-<名前> の <名前>。claude-profile が作る) は、ホストごとの
+# ~/.config/endotfiles/claude-acp-profile に 1 行で書く。ファイルが無いか空なら ~/.claude を使う。
+# CLAUDE_CONFIG_DIR が既にあれば、そちらを優先する。書き換えたら、エディタを起動し直すと反映される。
+
+set -euo pipefail
+
+profile_file="${XDG_CONFIG_HOME:-$HOME/.config}/endotfiles/claude-acp-profile"
+
+if [ -z "${CLAUDE_CONFIG_DIR:-}" ] && [ -r "$profile_file" ]; then
+    profile=""
+    read -r profile <"$profile_file" || true
+    if [ -n "$profile" ]; then
+        dir="$HOME/.claude-$profile"
+        if [ ! -d "$dir" ]; then
+            echo "claude-acp: プロファイルが無い: $dir ($profile_file)" >&2
+            exit 1
+        fi
+        export CLAUDE_CONFIG_DIR="$dir"
+    fi
+fi
+
+exec claude-agent-acp "$@"

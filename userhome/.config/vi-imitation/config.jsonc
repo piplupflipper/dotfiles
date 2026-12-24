@@ -724,6 +724,15 @@
           "lua", "vim", "fish", "tmux", "toml", "yaml", "conf",
         ],
       },
+      // エージェントとの対話（ACP）。ビジュアルモードの <Leader>k で、選んだ範囲について Claude に質問する（2026-12-24 に足した）。
+      // 質問の会話は読み取りだけで、ファイルの編集とコマンドの実行をさせない。:acp.prompt の会話は編集もできる。
+      // 説明は docs/usage.md の「選んだ範囲について質問する」にある
+      "acp": {
+        // claude-acp（~/.local/bin）は、使うアカウントを選んで、mise で入れた claude-agent-acp を起動する
+        "agent": { "command": "claude-acp" },
+        // <Leader>k の入力の行に初めから入れておく質問（本体の既定と同じ）
+        "ask": { "prompt": "これは何をしている？" },
+      },
       // DAP のデバッグアダプターと、ファイルの種類ごとのデバッグの構成。説明は docs/usage.md の「DAP によるデバッグ」にある。
       // 構成は .vscode/launch.json の構成と同じ形で、<leader>dc で始めるときに、.vscode/launch.json の構成と一緒に候補に出る。
       // 値の中の ${file}、${workspaceFolder} などの変数は、始めるときに展開する（VS Code の変数と同じ書き方）。

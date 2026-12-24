@@ -21,6 +21,7 @@ disable_tools = [
   "cargo:https://github.com/Sixeight/ma",
   "go",
   "mc",
+  "npm:@agentclientprotocol/claude-agent-acp",
   "npm:@vtsls/language-server",
   "npm:bash-language-server",
   "npm:fish-lsp",
