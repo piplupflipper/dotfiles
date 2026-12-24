@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # userhome/.local/bin には bash 以外のスクリプトも置くので、shebang が bash のものだけ対象にする
-      - run: shellcheck --severity=warning scripts/*.sh scripts/lib/*.sh tests/scripts/*.sh userhome/.bashrc.common $(grep -l '^#!.*bash' userhome/.local/bin/*)
+      - run: shellcheck --severity=warning scripts/*.sh scripts/lib/*.sh tests/scripts/*.sh userhome/.bashrc.common userhome/.bashrc.exec-fish $(grep -l '^#!.*bash' userhome/.local/bin/*)
 
   config-lint:
     runs-on: ubuntu-24.04

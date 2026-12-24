@@ -40,12 +40,13 @@ write_os_release() {
 
 # 一時 HOME を作り、scripts/lib を読み込んだ subshell で "$@" を評価する。
 # mise は PATH から外す (trust_mise_config が実環境の mise を触らないように)。
+# bash は標準入力がソケットだと -c でも ~/.bashrc を読むので、--norc で一時 HOME の rc を避ける。
 in_sandbox() {
     # in_sandbox <os-release> <home> <script>
     local os_release="$1" home="$2" script="$3"
     mkdir -p "$home"
     env -i HOME="$home" PATH=/usr/bin:/bin NO_COLOR=1 OS_RELEASE_FILE="$os_release" \
-        bash -c '
+        bash --norc -c '
             set -eu
             . "$0/scripts/lib/log.sh"
             . "$0/scripts/lib/common.sh"
@@ -111,17 +112,35 @@ check "退避: herdr の設定が config.toml.omarchy へ移る" \
     grep -q 'omarchy herdr' "$h/.config/herdr/config.toml.omarchy"
 check "退避後: herdr の config.toml が symlink される" test -L "$h/.config/herdr/config.toml"
 check ".bashrc: Omarchy の記述の後ろに endotfiles ブロックが付く" \
-    test "$(head -n1 "$h/.bashrc")" = '# omarchy bashrc' -a "$(tail -n1 "$h/.bashrc")" = '# <<< endotfiles <<<'
+    test "$(head -n1 "$h/.bashrc")" = '# omarchy bashrc' -a "$(grep -c '^# <<< endotfiles <<<$' "$h/.bashrc")" = 1
+check ".bashrc: 末尾に fish へ置き換えるブロックが付く" \
+    test "$(tail -n1 "$h/.bashrc")" = '# <<< endotfiles fish <<<'
+cp "$h/.bashrc" "$WORK/bashrc1"
 
 in_sandbox "$omarchy" "$h" 'cmd_link' >"$WORK/link2.log" 2>&1
 check "link 2 回目: 退避先を壊さない (冪等)" test -f "$h/.config/nvim-omarchy/lazyvim.json"
+check "link 2 回目: .bashrc が変わらない" cmp -s "$WORK/bashrc1" "$h/.bashrc"
 check "link 2 回目: 退避処理は skip" grep -q 'Omarchy (LazyVim) の設定なし' "$WORK/link2.log"
 
 out=$(in_sandbox "$omarchy" "$h" 'cmd_unlink' 2>&1)
+check "unlink: .bashrc から 2 つのブロックが消え、元の記述は残る" \
+    test "$(grep -v '^$' "$h/.bashrc")" = '# omarchy bashrc'
 check "unlink: mise の退避先を残したまま戻し方を案内する" \
     test -f "$h/.config/mise/conf.d/omarchy.toml" -a -n "$(printf '%s' "$out" | grep "mv $h/.config/mise/conf.d/omarchy.toml $h/.config/mise/config.toml")"
 check "unlink: nvim の退避先を残したまま戻し方を案内する" \
     test -d "$h/.config/nvim-omarchy" -a -n "$(printf '%s' "$out" | grep "mv $h/.config/nvim-omarchy $h/.config/nvim")"
+
+# ========== link: fish へ置き換えるブロック ==========
+
+h="$WORK/h-rc"
+mkdir -p "$h"
+printf 'echo mine\nfish\n' >"$h/.bashrc"
+echo '# my zshrc' >"$h/.zshrc"
+in_sandbox "$ubuntu" "$h" 'link_shell_rc' >"$WORK/rc.log" 2>&1
+check "手書きの fish の行がある: ブロックを足さず行番号を warn する" \
+    test "$(grep -c 'endotfiles fish' "$h/.bashrc")" = 0 -a -n "$(grep '2 行目が fish を起動' "$WORK/rc.log")"
+check "既存の .zshrc: 末尾に fish へ置き換えるブロックが付く" \
+    test "$(tail -n1 "$h/.zshrc")" = '# <<< endotfiles fish <<<'
 
 # ========== link: 退避しないケース ==========
 

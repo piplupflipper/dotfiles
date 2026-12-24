@@ -145,6 +145,12 @@ for_each_entrypoint() {
 RC_MARKER_BEGIN="# >>> endotfiles >>>"
 # shellcheck disable=SC2034
 RC_MARKER_END="# <<< endotfiles <<<"
+# 対話シェルを fish に置き換えるブロック (~/.bashrc.exec-fish を読む)。exec の後ろの行は
+# 実行されないので、上のブロックとは分けて rc の末尾に置く。
+# shellcheck disable=SC2034
+RC_FISH_MARKER_BEGIN="# >>> endotfiles fish >>>"
+# shellcheck disable=SC2034
+RC_FISH_MARKER_END="# <<< endotfiles fish <<<"
 
 # ========== 壊れたリンクの掃除 ==========
 
