@@ -1,0 +1,25 @@
+# shellcheck shell=bash
+# 対話シェルを fish に置き換える。bash と zsh の両方から読まれる。
+#
+# ログインシェルは bash / zsh のまま残し、PATH などを用意し終えた後で fish に移る。
+# exec なので、fish を exit すればそのままログアウトする。
+# ここより後の行は実行されない。link が ~/.bashrc と ~/.zshrc の末尾に、このファイルを読む
+# ブロックを追記するので、ホスト固有の設定はそのブロックより上に書く。
+#
+# 元のシェルのまま残す場合:
+#   - 非対話のとき、`bash -ic '...'` / `zsh -ic '...'` でコマンドを実行するとき
+#   - 親プロセスが fish のとき (fish から `bash` と打ったとき)。SHLVL で判定すると、
+#     SHLVL が 2 以上で始まる端末で fish に移らなくなるので、親プロセスの名前を見る
+#   - fish が無いとき
+# fish が起動直後に終了して入れなくなったら、`ssh -t <host> bash --norc` (zsh なら `zsh -f`) で入る。
+case $- in
+    *i*)
+        if [ -z "${BASH_EXECUTION_STRING:-}${ZSH_EXECUTION_STRING:-}" ] && command -v fish >/dev/null 2>&1; then
+            # macOS の ps は comm にフルパスを出す。ログインシェルなら先頭に - が付く
+            case "$(ps -o comm= -p "$PPID" 2>/dev/null)" in
+                fish | -fish | */fish) ;;
+                *) exec fish ;;
+            esac
+        fi
+        ;;
+esac

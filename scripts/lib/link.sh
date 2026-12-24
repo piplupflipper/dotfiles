@@ -4,7 +4,7 @@
 #
 #   1. userhome/ の構造に沿って $HOME 配下のディレクトリを作る
 #   2. userhome/ の各ファイルへの symlink を張る
-#   3. .bashrc / .zshrc に endotfiles ブロックを追記する
+#   3. .bashrc / .zshrc に endotfiles ブロックと、fish に置き換えるブロックを追記する
 #   4. 個人エントリポイント (config.fish / init.lua / .gitconfig) の雛形を作る
 #   5. USERHOME を指していた壊れた symlink を掃除する
 #
@@ -171,33 +171,53 @@ link_files_from() {
 link_shell_rc() {
     step "bashrc/zshrc 設定"
     # bash 向け (なければ作る)
-    append_endotfiles_block "$HOME/.bashrc"
+    append_rc_blocks "$HOME/.bashrc"
     # zsh 向け (zsh ユーザーのみ、~/.zshrc が既存の場合だけ)
     if [ -f "$HOME/.zshrc" ]; then
-        append_endotfiles_block "$HOME/.zshrc"
+        append_rc_blocks "$HOME/.zshrc"
     fi
 }
 
-# 追記ブロックは common.sh の $RC_MARKER_BEGIN / $RC_MARKER_END で囲む。
-# unlink.sh はこのマーカー間だけを削除するため、ユーザー独自の記述を壊さない。
-append_endotfiles_block() {
-    local rc="$1"
-    if grep -qF "$RC_MARKER_BEGIN" "$rc" 2>/dev/null; then
-        skip "$rc は設定済み"
+append_rc_blocks() {
+    # append_rc_blocks <rc>  (fish のブロックは exec するので必ず後に置く)
+    append_rc_block "$1" "$RC_MARKER_BEGIN" "$RC_MARKER_END" .bashrc.common
+    append_fish_block "$1"
+}
+
+# 手で書いた `fish` の行が残っていると、その fish を抜けた後に exec fish でもう一度 fish が
+# 起動する。利用者の記述は書き換えず、消し方を表示して追記を見送る。
+append_fish_block() {
+    local rc="$1" lines
+    lines=$(grep -nE '^[[:space:]]*(exec[[:space:]]+)?fish[[:space:]]*$' "$rc" 2>/dev/null | cut -d: -f1 | paste -sd, -) || true
+    if [ -n "$lines" ]; then
+        warn "$rc の $lines 行目が fish を起動しているため、exec fish のブロックを追記しません"
+        warn "  その行を消してから link を再実行してください"
         return
     fi
-    info "endotfiles ブロックを $rc に追記"
+    append_rc_block "$rc" "$RC_FISH_MARKER_BEGIN" "$RC_FISH_MARKER_END" .bashrc.exec-fish
+}
+
+# 追記ブロックは common.sh のマーカーで囲む。
+# unlink.sh はこのマーカー間だけを削除するため、ユーザー独自の記述を壊さない。
+append_rc_block() {
+    # append_rc_block <rc> <開始マーカー> <終了マーカー> <読み込む $HOME 直下のファイル名>
+    local rc="$1" begin="$2" end="$3" file="$4"
+    if grep -qF "$begin" "$rc" 2>/dev/null; then
+        skip "$rc は ~/$file を設定済み"
+        return
+    fi
+    info "~/$file を読むブロックを $rc に追記"
     if [ "$DRY_RUN" = "1" ]; then
-        info "[dry-run] would append endotfiles block (5 lines + leading blank) to $rc"
+        info "[dry-run] would append block (5 lines + leading blank) to $rc"
         return
     fi
     {
         echo ""
-        echo "$RC_MARKER_BEGIN"
-        echo "if [ -f ~/.bashrc.common ]; then"
-        echo "    source ~/.bashrc.common"
+        echo "$begin"
+        echo "if [ -f ~/$file ]; then"
+        echo "    source ~/$file"
         echo "fi"
-        echo "$RC_MARKER_END"
+        echo "$end"
     } >>"$rc"
 }
 

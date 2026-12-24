@@ -1,6 +1,12 @@
 # fish ⚡ — abbr と便利関数
 
 fish はログインシェルにはしない。PATH などは bash 側で用意し、bash から fish を起動する方針だよ 🐟
+`dotfiles.sh link` が `~/.bashrc` (と既存の `~/.zshrc`) の末尾にブロックを足し、対話シェルを `exec fish` で置き換える (`~/.bashrc.exec-fish`)。`exit` 1 回でログアウトできるよ 👋
+
+- fish から `bash` と打ったときと、`bash -ic '...'` のときは bash のまま
+- ホスト固有の設定は、このブロックより上に書く (下の行は読まれない) ⚠️
+- 手書きの `fish` の行があるとブロックを足さずに warn を出すので、その行を消してから `link` し直す
+- fish が壊れて入れなくなったら `ssh -t <host> bash --norc` 🛟
 
 ## 🧱 二段構造
 

@@ -115,7 +115,7 @@ unlink_shell_rc() {
     local rc tmp
     for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
         [ -f "$rc" ] || continue
-        if ! grep -qF "$RC_MARKER_BEGIN" "$rc" 2>/dev/null; then
+        if ! grep -qF -e "$RC_MARKER_BEGIN" -e "$RC_FISH_MARKER_BEGIN" "$rc" 2>/dev/null; then
             skip "$rc (該当ブロックなし)"
             continue
         fi
@@ -124,11 +124,13 @@ unlink_shell_rc() {
             continue
         fi
         tmp=$(mktemp)
-        awk -v begin="$RC_MARKER_BEGIN" -v end="$RC_MARKER_END" '
-            $0 == begin      { skip = 1; next }
-            skip && $0 == end { skip = 0; next }
-            skip             { next }
-                             { print }
+        awk -v begin="$RC_MARKER_BEGIN" -v end="$RC_MARKER_END" \
+            -v fish_begin="$RC_FISH_MARKER_BEGIN" -v fish_end="$RC_FISH_MARKER_END" '
+            $0 == begin       { stop = end; next }
+            $0 == fish_begin  { stop = fish_end; next }
+            stop && $0 == stop { stop = ""; next }
+            stop              { next }
+                              { print }
         ' "$rc" >"$tmp"
         # 末尾の連続する空行を1つに圧縮
         sed -i -e :a -e '/^\s*$/{$d;N;ba' -e '}' "$tmp"
