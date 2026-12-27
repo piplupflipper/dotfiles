@@ -13,6 +13,7 @@ herdr-app は Windows で動く herdr のデスクトップアプリで、TUI �
 | `layouts/translucent.json` | ウィンドウを半透明にしたレイアウト。同梱の `main` を複製して透過の設定と vi-imitation の mod の帯を足したもの |
 | `mods/prefix/` | prefix (`ctrl+b`) を押したことを画面に出し、次の 1 打鍵でコマンドを実行する mod。[prefix の表示](#prefix-ctrlb-の表示) |
 | `mods/copy-mode/` | ターミナルの画面と履歴を `$EDITOR` で開く mod (herdr-app の JavaScript 拡張)。[コピーモードの代わり](#コピーモードの代わり-ctrl-b-) |
+| `update.cmd` | 上のファイルと vi-imitation の mod を Windows へ反映するバッチファイル。[Windows 側への反映](#windows-側への反映) |
 
 設定フォルダにある他のファイルは管理しない。
 `view.json`、`shared.json`、`window.json`、`seen.json`、`installed.json`、`data/` は herdr-app が書く状態ファイルである。
@@ -27,17 +28,27 @@ herdr-app は Windows で動く herdr のデスクトップアプリで、TUI �
 ## Windows 側への反映
 
 herdr-app が読むのは `%USERPROFILE%\.config\herdr-app\` の下のファイルである。
-`link` の対象外なので、WSL からコピーして反映する。
+`link` の対象外なので、`update.cmd` で Linux サーバからコピーして反映する。
+`update.cmd` は、このディレクトリの設定と、vi-imitation の配布物の mod ([vi-imitation の mod](#vi-imitation-の-mod)) をまとめて反映する。
 
-```bash
-cp windows/herdr-app/keys.json windows/herdr-app/settings.json "/mnt/c/Users/<Windows のユーザー名>/.config/herdr-app/"
-cp windows/herdr-app/layouts/translucent.json "/mnt/c/Users/<Windows のユーザー名>/.config/herdr-app/layouts/"
-cp -r windows/herdr-app/mods/copy-mode windows/herdr-app/mods/prefix "/mnt/c/Users/<Windows のユーザー名>/.config/herdr-app/mods/"
+初回だけ、Windows の PowerShell で `update.cmd` を取り出す。
+`devbox` は Linux サーバの SSH の接続先の名前で、環境に合わせて置き換える。
+
+```powershell
+scp 'devbox:~/ghq/github.com/piplupflipper/dotfiles/windows/herdr-app/update.cmd' ([Environment]::GetFolderPath('Desktop'))
 ```
 
-vi-imitation の mod はこのリポジトリに無いので、vi-imitation の配布物から写す ([vi-imitation の mod](#vi-imitation-の-mod))。
+取り出した `update.cmd` をダブルクリックする。
+初回は接続先の入力を求め、2 回目からは前回の接続先を使う。
+接続先を変えるときは `update.cmd <接続先>` のように引数で渡す。
 
-herdr-app はどちらのファイルも保存を検知して、再起動せずに読み直す。
+- 内容の違うファイルだけを置き換え、置き換えたファイルの名前を表示する。違いが無ければ「既に最新です」と表示する
+- 更新したときは herdr-app の再起動を促す。再起動は自動ではしない
+- Windows 側で直接編集した `keys.json` や `settings.json` も、内容が違えば置き換える。置き換える前のファイルは `%LOCALAPPDATA%\herdr-app-update\backup\<日時>\` に残す
+- 反映するのは Linux サーバの作業ツリーと配布物の内容である。サーバ側の `git pull` はしない
+- `update.cmd` 自身は更新しない。変えたときは取り出し直す
+
+herdr-app は `keys.json` と `settings.json` の保存を検知して、再起動せずに読み直す。
 不正な内容なら直前の設定のまま動き、理由を同じフォルダの `keys.error` か `settings.error` に書く。
 `herdr-app status` の `errors` にも同じ内容が出る。
 
@@ -76,9 +87,10 @@ Windows Terminal の背景のように、ウィンドウの裏の画面を透か
 
 [vi-imitation](https://github.com/piplupflipper/vi-imitation) は、herdr-app の中でペインを分割するとき (`:MrReview` の見比べなど)、herdr-app の mod `vi-imitation` に分割を依頼する。
 mod は vi-imitation の配布物の `herdr-app-mod/` を正とし、このリポジトリには置かない。
-vi-imitation を動かす Linux サーバの配布物から、Windows の `%USERPROFILE%\.config\herdr-app\mods\vi-imitation\` へ手で写す。
+vi-imitation を動かす Linux サーバの配布物から、Windows の `%USERPROFILE%\.config\herdr-app\mods\vi-imitation\` へ写す。
 
-vi-imitation を入れ直したら、Windows の PowerShell で次を打つ。
+vi-imitation を入れ直したら、Windows で `update.cmd` を実行する ([Windows 側への反映](#windows-側への反映))。
+手で写すときは、PowerShell で次を打つ。
 `devbox` は Linux サーバの SSH の接続先の名前で、環境に合わせて置き換える。
 
 ```powershell
@@ -108,9 +120,9 @@ mod が vi-imitation の依頼を受け取っているかは、Linux サーバ�
 `"event":"probe"` の行に `"ok":true` が出ていれば受け取っている。
 `no mod claimed the request in 10s` が出ていれば、mod が動いていない。
 
-mod を写すのは手作業で、古い mod に気づく仕組みは無い。
+`update.cmd` を実行するまで、古い mod に気づく仕組みは無い。
 vi-imitation の本体は mod の版を確かめず、mod の知らない操作を頼んだときにだけ誤りを出す (vi-imitation の `internal/mux/herdrapp.go` の `ErrHerdrAppModOutdated`)。
-vi-imitation を入れ直したときに、上の手順で写し直す。
+vi-imitation を入れ直したときに、`update.cmd` で写し直す。
 
 ## prefix (`ctrl+b`) の表示
 

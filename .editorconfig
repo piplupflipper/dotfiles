@@ -14,3 +14,7 @@ trim_trailing_whitespace = false
 # see https://github.com/CppCXY/EmmyLuaCodeStyle
 [*.lua]
 max_line_length = 200
+
+# cmd.exe は LF だけの改行のバッチファイルを正しく読めないことがある
+[*.cmd]
+end_of_line = crlf

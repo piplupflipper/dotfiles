@@ -21,6 +21,7 @@ overlay の `overlay/{setup,link,unlink}.sh` があれば各コマンドの最�
 定義は common.sh の overlay 節。
 
 テストは `bash tests/scripts/run.sh` (OS 判定と Omarchy の nvim 退避。一時 HOME と偽の os-release で動き、実環境には触れない)。CI でも実行する。
+`windows/herdr-app/update.cmd` のテストは `tests/windows/run.ps1`。Windows が要るので、手元に無ければ CI の結果で確かめる。
 
 実体は `scripts/lib/{setup,link,unlink}.sh` に分かれ、`dotfiles.sh` が全部 source して `cmd_*` を呼ぶ。
 `link` と `unlink` が共有する定義 (エントリポイントの雛形内容・rc のマーカー・掃除対象ディレクトリ) は、ずれると逆操作が成立しなくなるため必ず `scripts/lib/common.sh` に置き、両者から呼ぶこと。ロガーは `scripts/lib/log.sh`。

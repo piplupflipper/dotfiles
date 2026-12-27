@@ -1,0 +1,2 @@
+# cmd.exe は LF だけの改行のバッチファイルを正しく読めないことがある
+*.cmd text eol=crlf

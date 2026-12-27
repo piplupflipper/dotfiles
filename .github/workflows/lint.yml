@@ -4,6 +4,7 @@
 #                バージョンは mise pin (userhome/.config/mise/config.toml) と揃える
 # - config-lint: fish 構文 / nvim Lua 構文 / TOML (taplo lint + fmt --check)
 # - script-test: scripts/lib の OS 判定、Omarchy 対応、overlay のテスト (一時 HOME で動かすので副作用なし)
+# - windows-script-test: windows/herdr-app/update.cmd のテスト (偽の scp と herdr-app を使う)
 #
 # 注意: fish は Ubuntu 24.04 の apt 版 (3.x)。ローカルは 4.x なので、
 # 4.x 専用構文を使い始めたら fish-shell PPA 導入に切り替えること。
@@ -55,3 +56,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash tests/scripts/run.sh
+
+  windows-script-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tests/windows/run.ps1
+        shell: pwsh
