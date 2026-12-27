@@ -108,3 +108,5 @@ try {
 
 if ($failed) { throw "$failed 件失敗" }
 Write-Host 'すべて成功'
+# 失敗を確かめたときの終了コードが $LASTEXITCODE に残り、CI がそれをジョブの結果にするのを防ぐ
+exit 0
