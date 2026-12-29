@@ -1,0 +1,24 @@
+# OS のパッケージマネージャ (apt / pacman / brew) で入れるもの。
+# `scripts/dotfiles.sh setup` は不足を表示するだけで、`--system-deps` を付けると入れる。
+#
+# 接頭辞の無い名前は、そのホストのパッケージマネージャで入れる。
+# docker (daemon とグループの設定が環境に依存する) と macOS の C toolchain (Xcode CLT は
+# GUI が要る) は載せず、setup.sh が存在だけを確かめる。
+[bootstrap.packages]
+bat = "latest"
+fd = { names = { apt = "fd-find" } }
+fish = "latest"
+fzf = "latest"
+git = "latest"
+imagemagick = "latest"
+jq = "latest"
+psql = { names = { apt = "postgresql-client", pacman = "postgresql-libs", brew = "libpq" } }
+tmux = "latest"
+
+# macOS には標準で入っている
+"apt:less" = "latest"
+"pacman:less" = "latest"
+
+# mise の cargo ビルドに要る C toolchain
+"apt:build-essential" = "latest"
+"pacman:base-devel" = "latest"

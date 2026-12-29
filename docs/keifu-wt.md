@@ -34,10 +34,9 @@ herdr で worktree ごとに workspace を分けたいなら、`KEIFU_OPEN_HERDR
 
 ## 入れ方
 
-`dotfiles.sh setup` の `install_keifu_wt` (`scripts/lib/setup.sh`) が、GitHub の keifu-wt ブランチから `cargo install` して `~/.local/bin/keifu-wt` に置く。
-cargo は mise 管理の rust を使う。
+mise が、GitHub の keifu-wt ブランチの固定した commit から `cargo install` して、`~/.local/bin/keifu-wt` に symlink を張る (`userhome/.config/mise/config.toml`)。
 mise の `github:trasta298/keifu` (upstream の `keifu`) とはバイナリ名が違うので同居できる。
-更新したいときは `~/.local/bin/keifu-wt` を消して `dotfiles.sh setup` をもう一度。
+更新したいときは、`config.toml` の `rev:` を新しい commit に書き換えて `mise install`。
 
 ## まだ無いもの
 

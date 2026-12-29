@@ -67,17 +67,17 @@ end
 
 local function section_dap(lines)
     table.insert(lines, "## DAP adapters")
-    -- Python: debugpy-adapter は PATH 上 (uv tool install で ~/.local/bin)
+    -- Python: debugpy-adapter は PATH 上 (mise の pipx:debugpy)
     local debugpy_path = vim.fn.exepath("debugpy-adapter")
-    table.insert(lines, format_dap_adapter("debugpy-adapter (python)", debugpy_path ~= "" and debugpy_path or nil, "uv tool install debugpy"))
-    -- JS/TS: vscode-js-debug は GitHub release tarball から ~/.local/share に展開
-    local js_entry = vim.fn.expand("~/.local/share/vscode-js-debug/js-debug/src/dapDebugServer.js")
+    table.insert(lines, format_dap_adapter("debugpy-adapter (python)", debugpy_path ~= "" and debugpy_path or nil, "mise install"))
+    -- JS/TS: vscode-js-debug は mise が GitHub release から入れる
+    local js_entry = vim.fn.expand("~/.local/share/mise/installs/github-microsoft-vscode-js-debug/latest/src/dapDebugServer.js")
     table.insert(
         lines,
         format_dap_adapter(
             "vscode-js-debug (js/ts)",
             vim.fn.filereadable(js_entry) == 1 and js_entry or nil,
-            "bash scripts/dotfiles.sh setup の install_vscode_js_debug"
+            "mise install"
         )
     )
     table.insert(lines, "")
