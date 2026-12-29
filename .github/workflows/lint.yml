@@ -1,4 +1,5 @@
 # dotfiles の静的チェックとスクリプトのテスト (lint のみ、デプロイ等はしない)
+# 対象のファイルとコマンドは Makefile が持つ (手元では `make check`)。
 #
 # - shellcheck : bash スクリプト。誤検知の抑止は .shellcheckrc 参照。
 #                バージョンは mise pin (userhome/.config/mise/config.toml) と揃える
@@ -26,8 +27,8 @@ jobs:
     container: koalaman/shellcheck-alpine:v0.11.0
     steps:
       - uses: actions/checkout@v4
-      # userhome/.local/bin には bash 以外のスクリプトも置くので、shebang が bash のものだけ対象にする
-      - run: shellcheck --severity=warning scripts/*.sh scripts/lib/*.sh tests/scripts/*.sh userhome/.bashrc.common userhome/.bashrc.exec-fish $(grep -l '^#!.*bash' userhome/.local/bin/*)
+      - run: apk add --no-cache make
+      - run: make lint-shell
 
   config-lint:
     runs-on: ubuntu-24.04
@@ -38,18 +39,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fish luajit
-      # fish 構文チェック
-      - run: find userhome -name '*.fish' -print0 | xargs -0 -n1 fish --no-execute
-      # nvim Lua 構文チェック (luajit -bl はコンパイルのみで実行しない)
-      - run: find userhome/.config/nvim -name '*.lua' | while read -r f; do luajit -bl "$f" >/dev/null || exit 1; done
-      # TOML 構文 + フォーマット
+      - run: make lint-fish lint-lua
       - run: |
           curl -fsSL "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-linux-x86_64.gz" | gunzip > "$RUNNER_TEMP/taplo"
           chmod +x "$RUNNER_TEMP/taplo"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - run: |
-          taplo lint userhome/.config/mise/config.toml userhome/.config/mise/conf.d/dotfiles.toml userhome/.config/mise/conf.d/packages.toml userhome/.config/herdr/config.toml
-          taplo fmt --check userhome/.config/mise/config.toml userhome/.config/mise/conf.d/dotfiles.toml userhome/.config/mise/conf.d/packages.toml userhome/.config/herdr/config.toml
+      - run: make lint-toml
 
   script-test:
     runs-on: ubuntu-24.04
@@ -63,7 +58,7 @@ jobs:
           curl -fsSL "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-x64" -o "$RUNNER_TEMP/mise"
           echo "${MISE_SHA256}  $RUNNER_TEMP/mise" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/mise"
-      - run: MISE_BIN="$RUNNER_TEMP/mise" bash tests/scripts/run.sh
+      - run: MISE_BIN="$RUNNER_TEMP/mise" make test
 
   windows-script-test:
     runs-on: windows-latest
