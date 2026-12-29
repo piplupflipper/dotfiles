@@ -10,7 +10,7 @@ Omarchy は `~/.config/nvim` に LazyVim の設定を実ファイルで置くた
 
 # scripts の構成
 エントリポイントは `scripts/dotfiles.sh` の 1 本だけ。サブコマンドで責務を分ける。
-- `setup [--system-deps] [--lite]`: マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) をしてから `link` を呼ぶ。初回用。`--lite` は Raspberry Pi (Ubuntu arm64) 等の非力なホスト向けで、`scripts/lib/mise-lite.toml` を `~/.config/mise/conf.d/lite.toml` へ symlink して mise の `disable_tools` でツールを絞る (config.toml は単一の源泉のまま)。コアランタイムの先行導入は node/python だけにし (名指しの `mise install` は disable を無視して入るため)、DAP adapter と keifu-wt は飛ばす。symlink の定義は common.sh (`MISE_LITE_SRC` / `mise_lite_dest`) に置き、`unlink` が外す。
+- `setup [--system-deps]`: マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) をしてから `link` を呼ぶ。初回用。
 - `link [--dry-run]`: `$HOME` への配置 (symlink / 個人エントリポイント雛形 / rc 追記)。冪等。
 - `unlink [--dry-run]`: `link` の逆操作。
 

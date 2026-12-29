@@ -48,8 +48,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/taplo"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: |
-          taplo lint userhome/.config/mise/config.toml userhome/.config/herdr/config.toml scripts/lib/mise-lite.toml
-          taplo fmt --check userhome/.config/mise/config.toml userhome/.config/herdr/config.toml scripts/lib/mise-lite.toml
+          taplo lint userhome/.config/mise/config.toml userhome/.config/herdr/config.toml
+          taplo fmt --check userhome/.config/mise/config.toml userhome/.config/herdr/config.toml
 
   script-test:
     runs-on: ubuntu-24.04

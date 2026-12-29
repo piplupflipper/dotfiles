@@ -2,7 +2,7 @@
 #
 # endotfiles の唯一のエントリポイント。
 #
-#   bash scripts/dotfiles.sh setup  [--system-deps] [--lite]   マシン側を整える → そのまま link
+#   bash scripts/dotfiles.sh setup  [--system-deps]   マシン側を整える → そのまま link
 #   bash scripts/dotfiles.sh link   [--dry-run]       $HOME への配置 (symlink 等)
 #   bash scripts/dotfiles.sh unlink [--dry-run]       link の逆操作
 #
@@ -38,15 +38,11 @@ usage() {
 Usage: dotfiles.sh <command> [options]
 
 Commands:
-  setup [--system-deps] [--lite]
-                          マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter)
+  setup [--system-deps]   マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter)
                           をしてから link を実行する。新規マシンはこれ 1 つでよい。
                           --system-deps を付けると、不足する apt/pacman/brew パッケージも
                           実インストールする (Linux は sudo が要る。docker と
                           C toolchain は対象外で warn hint のまま)。
-                          --lite は Raspberry Pi 等の非力なホスト向け。mise のツールを
-                          scripts/lib/mise-lite.toml の disable_tools で絞り (conf.d/lite.toml
-                          へ symlink)、DAP adapter と keifu-wt は導入しない。
   link [--dry-run]        $HOME に symlink / 個人エントリポイント / rc 追記を配置する。
                           ~/.config/endotfiles/overlays に書いたリポジトリの userhome/ も
                           symlink する (同じパスがこのリポジトリと重なると何もせず止まる)。
