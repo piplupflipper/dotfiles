@@ -68,29 +68,6 @@ for_each_omarchy_file() {
     "$fn" "$config/herdr/config.toml" "$config/herdr/config.toml.omarchy"
 }
 
-# ========== 軽量プロファイル (setup --lite) ==========
-# Raspberry Pi のような非力なホスト向けに mise のツールを絞る。
-# 絞り方は host 側の ~/.config/mise/conf.d/lite.toml に置く disable_tools で、
-# その実体は scripts/lib/mise-lite.toml。setup.sh が symlink を張り、unlink.sh が
-# 同じ定義で外す。conf.d/ は userhome/ の管理外 (link はファイル単位で symlink を
-# 張る) なので、Omarchy の conf.d/omarchy.toml と同じくホストごとに置ける。
-# 参照するのは setup.sh / unlink.sh なので、common.sh 単体では未使用に見える
-# shellcheck disable=SC2034
-MISE_LITE_SRC="$DOTFILES_LIB_DIR/mise-lite.toml"
-
-mise_lite_dest() {
-    printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/mise/conf.d/lite.toml"
-}
-
-# mise-lite.toml の disable_tools をカンマ区切りで出力する (MISE_DISABLE_TOOLS 環境変数の形)。
-# setup は link より前に MISE_GLOBAL_CONFIG_FILE で repo の config.toml を直読みするが、
-# この変数があると mise は ~/.config/mise/conf.d/ を読まない (2026-11-01 に mise 2026.8.14 で実測)。
-# そのため setup 中の `mise install` には、symlink した lite.toml とは別に環境変数でも同じ一覧を渡す。
-# 一覧は 1 行 1 項目 (2 スペース字下げ・末尾カンマ) で書く前提。taplo fmt がその形に揃える。
-mise_lite_disable_tools_csv() {
-    sed -n 's/^  "\(.*\)",$/\1/p' "$MISE_LITE_SRC" | paste -sd, -
-}
-
 # ========== dry-run ==========
 
 DRY_RUN=0

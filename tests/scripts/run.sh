@@ -176,47 +176,6 @@ in_sandbox "$ubuntu" "$h" 'cmd_link' >/dev/null 2>&1 || true
 check "Ubuntu: 退避しない" \
     test -f "$h/.config/nvim/lazyvim.json" -a ! -e "$h/.config/nvim-omarchy" -a ! -L "$h/.config/mise/config.toml"
 
-# ========== setup --lite: mise の軽量プロファイル ==========
-# cmd_setup 自体は mise が要るので sandbox では動かせない。symlink の配置と撤去だけを見る。
-
-lite_src="$ROOT/scripts/lib/mise-lite.toml"
-
-# disable_tools に挙げた名前が config.toml の左辺に無いと、誤記のまま何も絞れずに通ってしまう。
-# 一覧は setup が MISE_DISABLE_TOOLS に渡すのと同じ関数で読む (パーサの崩れもここで分かる)
-lite_names_exist() {
-    local csv name missing=0
-    csv=$(in_sandbox "$ubuntu" "$WORK/h0" 'mise_lite_disable_tools_csv')
-    [ -n "$csv" ] || return 1
-    while read -r name; do
-        if ! grep -q "^\"$name\" = \|^$name = " "$ROOT/userhome/.config/mise/config.toml"; then
-            printf '  config.toml に無い: %s\n' "$name" >&2
-            missing=1
-        fi
-    done < <(printf '%s' "$csv" | tr ',' '\n')
-    return $missing
-}
-check "lite: disable_tools の名前は全部 config.toml にある" lite_names_exist
-
-h="$WORK/h6"
-lite="$h/.config/mise/conf.d/lite.toml"
-in_sandbox "$ubuntu" "$h" 'link_mise_lite_config' >/dev/null 2>&1
-check "lite: conf.d/lite.toml が mise-lite.toml への symlink になる" \
-    test -L "$lite" -a "$(readlink "$lite")" = "$lite_src"
-in_sandbox "$ubuntu" "$h" 'link_mise_lite_config' >"$WORK/lite2.log" 2>&1
-check "lite 2 回目: skip する (冪等)" grep -q '既に同じリンク' "$WORK/lite2.log"
-in_sandbox "$ubuntu" "$h" 'cmd_unlink' >/dev/null 2>&1
-check "unlink: lite の symlink を外す" test ! -e "$lite" -a ! -L "$lite"
-
-h="$WORK/h7"
-lite="$h/.config/mise/conf.d/lite.toml"
-mkdir -p "$(dirname "$lite")"
-echo 'mine' >"$lite"
-name="lite: 実ファイルがあれば失敗する"
-if in_sandbox "$ubuntu" "$h" 'link_mise_lite_config' >/dev/null 2>&1; then fail "$name"; else pass "$name"; fi
-check "lite: 実ファイルを上書きしない" test "$(cat "$lite")" = mine
-in_sandbox "$ubuntu" "$h" 'cmd_unlink' >/dev/null 2>&1
-check "unlink: 実ファイルの lite.toml は消さない" test -f "$lite"
-
 # ========== overlay: 別リポジトリの userhome/ を配置する ==========
 
 ov="$WORK/overlay-repo"

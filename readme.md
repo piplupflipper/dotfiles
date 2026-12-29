@@ -23,18 +23,6 @@ git clone https://github.com/piplupflipper/dotfiles.git \
   && bash ~/ghq/github.com/piplupflipper/dotfiles/scripts/dotfiles.sh setup --system-deps
 ```
 
-ラズパイみたいな非力なマシンには `--lite` を足してね 🍓
-mise のツールを `scripts/lib/mise-lite.toml` の `disable_tools` で絞って (LSP / DAP / rust / go / bun などを外す。node / python / neovim / herdr は残る)、DAP adapter と keifu-wt は飛ばすよ。
-絞り方は `~/.config/mise/conf.d/lite.toml` への symlink で持つので、`unlink` で外れる 🔗
-
-```sh
-command -v mise >/dev/null 2>&1 || curl -fsSL https://mise.run | sh
-export PATH="$HOME/.local/bin:$PATH"
-git clone https://github.com/piplupflipper/dotfiles.git \
-  ~/ghq/github.com/piplupflipper/dotfiles \
-  && bash ~/ghq/github.com/piplupflipper/dotfiles/scripts/dotfiles.sh setup --system-deps --lite
-```
-
 `--system-deps` を外すと apt / pacman 実インストールはせず、不足ツールは warn するだけ (sudo なし) 🙅
 `--system-deps` でも **docker.io だけは対象外** (daemon/グループ設定が環境依存なので warn hint のまま。必要なら `sudo apt-get install -y docker.io && sudo usermod -aG docker $USER` を手動で) 🐳
 build-essential / base-devel (C toolchain) は `--system-deps` で入ります (mise の cargo ビルドに必須) 🔧
@@ -59,7 +47,7 @@ Omarchy は `~/.config/nvim` に LazyVim の設定を置いているので、`li
 
 | サブコマンド | なに | いつ |
 |---|---|---|
-| `setup [--system-deps] [--lite]` | マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) のあと `link` まで実行。`--lite` は mise のツールを絞って DAP adapter と keifu-wt を飛ばす軽量版 | 新しいマシンの初回 💪 (`--lite` はラズパイ 🍓) |
+| `setup [--system-deps]` | マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) のあと `link` まで実行 | 新しいマシンの初回 💪 |
 | `link [--dry-run]` | `$HOME` に symlink / 個人エントリポイント / rc 追記を配置 (冪等) | ファイルを追加したとき 🔁 |
 | `unlink [--dry-run]` | `link` が配置したものを撤去 | やめたくなったとき 🧹 |
 

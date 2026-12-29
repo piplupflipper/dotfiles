@@ -10,10 +10,6 @@
 #   6. 独立リポジトリの CLI (agentlog など) をタグ固定で ~/.local/bin へ導入
 #   7. 最後に link (= $HOME への配置) を実行する
 #
-# --lite (Raspberry Pi 等の非力なホスト向け) では、mise の軽量プロファイル
-# (common.sh の MISE_LITE_SRC) を ~/.config/mise/conf.d/lite.toml へ symlink して
-# disable_tools でツールを絞り、4 と 5 は飛ばす。
-#
 # $HOME への配置そのものは link.sh の責務。ここでは「マシンに何を入れるか」だけを扱う。
 #
 
@@ -35,16 +31,12 @@ STANDALONE_TOOLS=(
 # 独立リポジトリは public なので https で取得する (認証が要らない)
 STANDALONE_TOOLS_URL_BASE="https://github.com/piplupflipper"
 
-# --lite が指定されたか (install_declared_mise_tools がコアランタイムの選択に使う)
-SETUP_LITE=0
-
 cmd_setup() {
     local system_deps=0
     local arg
     for arg in "$@"; do
         case "$arg" in
             --system-deps) system_deps=1 ;;
-            --lite) SETUP_LITE=1 ;;
             *)
                 err "unknown option for 'setup': $arg"
                 return 1
@@ -53,19 +45,9 @@ cmd_setup() {
     done
 
     step "setup 開始"
-    if [ "$SETUP_LITE" = 1 ]; then
-        info "軽量プロファイル (--lite): mise のツールを絞り、DAP adapter と keifu-wt は導入しない"
-    fi
 
     step "OS 確認"
     detect_os
-
-    if [ "$SETUP_LITE" = 1 ]; then
-        # link 後の通常のシェルでは、この conf.d/lite.toml の disable_tools が `mise install` や
-        # `mise ls` にそのまま効く。setup 中の mise install への渡し方は mise_install_without_gitlab_token 参照
-        step "mise の軽量プロファイル配置 (--lite)"
-        link_mise_lite_config
-    fi
 
     if [ "$system_deps" = 1 ]; then
         step "システム依存パッケージ導入 (--system-deps)"
@@ -81,16 +63,11 @@ cmd_setup() {
     trust_mise_config
     install_declared_mise_tools
 
-    if [ "$SETUP_LITE" = 1 ]; then
-        step "DAP adapter / keifu-wt 導入"
-        skip "--lite では導入しない (開発用で、keifu-wt は rust でのビルドが重い)"
-    else
-        step "DAP adapter 導入"
-        install_dap_adapters
+    step "DAP adapter 導入"
+    install_dap_adapters
 
-        step "keifu-wt 導入"
-        install_keifu_wt
-    fi
+    step "keifu-wt 導入"
+    install_keifu_wt
 
     step "独立リポジトリの CLI 導入"
     install_standalone_tools
@@ -334,12 +311,7 @@ install_declared_mise_tools() {
 
     # npm:/pipx: backend は node/python の実行環境が前提のため、先に確定させる
     # (rust/go は他ツールの source build 用の土台として同じタイミングで入れておく)。
-    # --lite では rust/go を名指ししない: 名指しした `mise install` は disable_tools を無視して
-    # 入れてしまう (しかも pin も無視して latest になる。2026-11-01 に mise 2026.8.14 で実測)。
     local core_runtimes=(node python rust go)
-    if [ "$SETUP_LITE" = 1 ]; then
-        core_runtimes=(node python)
-    fi
     info "コアランタイム (${core_runtimes[*]}) を導入..."
     mise_install_without_gitlab_token "$mise_config" "${core_runtimes[@]}"
 
@@ -359,36 +331,8 @@ mise_install_without_gitlab_token() {
     shift
     (
         unset GITLAB_TOKEN
-        # --lite: MISE_GLOBAL_CONFIG_FILE があると conf.d/lite.toml が読まれないので、
-        # 同じ一覧を MISE_DISABLE_TOOLS でも渡す (common.sh の mise_lite_disable_tools_csv 参照)
-        if [ "$SETUP_LITE" = 1 ]; then
-            MISE_DISABLE_TOOLS=$(mise_lite_disable_tools_csv)
-            export MISE_DISABLE_TOOLS
-        fi
         MISE_GLOBAL_CONFIG_FILE="$mise_config" mise install "$@"
     )
-}
-
-# ========== 軽量プロファイル (--lite) ==========
-
-# scripts/lib/mise-lite.toml を ~/.config/mise/conf.d/lite.toml へ symlink する (定義は common.sh)。
-# 実ファイルや別のリンク先が既にあれば、利用者のものなので触らずに失敗させる
-# (--lite を頼まれたのに絞れないまま全部入れてしまうより、ここで止める)。
-link_mise_lite_config() {
-    local dest
-    dest=$(mise_lite_dest)
-    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$MISE_LITE_SRC" ]; then
-        skip "$dest (既に同じリンク)"
-        return 0
-    fi
-    if [ -e "$dest" ] || [ -L "$dest" ]; then
-        err "$dest が既にあるため --lite の設定を置けません"
-        err "  退避 (別名にリネーム or 別パスへ移動) してから再実行してください"
-        return 1
-    fi
-    run mkdir -p "$(dirname "$dest")"
-    run ln -s "$MISE_LITE_SRC" "$dest"
-    info "linked: $dest -> $MISE_LITE_SRC"
 }
 
 # ========== DAP adapter ==========

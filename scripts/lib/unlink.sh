@@ -6,8 +6,7 @@
 #   2. link.sh が生成した個人エントリポイントが雛形のままなら削除する
 #   3. .bashrc / .zshrc から endotfiles マーカーブロックを削除する
 #   4. USERHOME を指していた壊れた symlink を掃除する
-#   5. setup --lite が置いた mise の軽量プロファイル (conf.d/lite.toml の symlink) を外す
-#   6. (Omarchy) link が退避した Omarchy の設定 (nvim-omarchy 等) があれば、戻し方を案内する
+#   5. (Omarchy) link が退避した Omarchy の設定 (nvim-omarchy 等) があれば、戻し方を案内する
 #
 # 削除する対象の定義は common.sh に置き、link.sh と共有している (ずれると消せなくなる)。
 #
@@ -30,8 +29,6 @@ cmd_unlink() {
     step "壊れたリンクの掃除"
     clean_broken_links_all
 
-    unlink_mise_lite
-
     run_overlay_hooks unlink
 
     if is_omarchy; then
@@ -40,21 +37,6 @@ cmd_unlink() {
     fi
 
     step "完了"
-}
-
-# setup --lite が置いた mise の軽量プロファイル (common.sh の MISE_LITE_SRC を指す symlink) を外す。
-# 実ファイルや別のリンク先なら利用者のものなので触らない。
-unlink_mise_lite() {
-    local dest link_dest
-    dest=$(mise_lite_dest)
-    [ -L "$dest" ] || return 0
-    link_dest=$(readlink "$dest")
-    if [ "$link_dest" = "$MISE_LITE_SRC" ]; then
-        run rm "$dest"
-        info "removed: $dest (--lite の mise 設定)"
-    else
-        skip "$dest (別リンク先: $link_dest)"
-    fi
 }
 
 unlink_files() {
