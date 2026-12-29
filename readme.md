@@ -23,6 +23,8 @@ git clone https://github.com/piplupflipper/dotfiles.git \
   && bash ~/ghq/github.com/piplupflipper/dotfiles/scripts/dotfiles.sh setup --system-deps
 ```
 
+(まっさらなマシンには `make` が無いことがあるので、ここだけスクリプトを直接呼ぶよ)
+
 `--system-deps` を外すと apt / pacman 実インストールはせず、不足ツールは warn するだけ (sudo なし) 🙅
 `--system-deps` でも **docker.io だけは対象外** (daemon/グループ設定が環境依存なので warn hint のまま。必要なら `sudo apt-get install -y docker.io && sudo usermod -aG docker $USER` を手動で) 🐳
 build-essential / base-devel (C toolchain) は `--system-deps` で入ります (mise の cargo ビルドに必須) 🔧
@@ -39,30 +41,29 @@ Omarchy は `~/.config/nvim` に LazyVim の設定を置いているので、`li
 - 退避先が既にあるときは何も動かさない。`unlink` も自動では戻さず、戻すコマンドを表示するだけ
 - `.bashrc` は Omarchy の記述の後ろに mise の endotfiles ブロックが追記される
 
-2 回目以降 (既に clone 済み) は下の `bash scripts/dotfiles.sh setup` だけで OK 🔁
+2 回目以降 (既に clone 済み) は下の `make setup` だけで OK 🔁
 
 ### 📦 既にリポジトリがある場合
 
-叩くスクリプトは `scripts/dotfiles.sh` ひとつ。サブコマンドで使い分けるよ 🎛️
+リポジトリの中で `make` を叩けば OK。引数なしなら全部の一覧が出るよ 🎛️
 
-| サブコマンド | なに | いつ |
+| コマンド | なに | いつ |
 |---|---|---|
-| `setup [--system-deps]` | OS パッケージ確認 → `link` → mise ツール導入まで一気に実行 | 新しいマシンの初回 💪 |
-| `link [--dry-run]` | `$HOME` に symlink / 個人エントリポイント / rc 追記を配置 (冪等) | ファイルを追加したとき 🔁 |
-| `unlink [--dry-run]` | `link` が配置したものを撤去 | やめたくなったとき 🧹 |
+| `make setup` | OS パッケージ確認 → 配置 → mise ツール導入まで一気に実行 (sudo なし) | 新しいマシンの初回 💪 |
+| `make setup-system` | `setup` に加えて、不足する OS パッケージも入れる | 初回で OS パッケージも足りないとき 🔑 |
+| `make link` | `$HOME` に symlink / 個人エントリポイント / rc 追記を配置 (何回叩いても OK) | ファイルを追加したとき 🔁 |
+| `make pull` | 最新を取り込んで `link` し直す | ほかのマシンの変更を取り込むとき 📥 |
+| `make unlink` | `link` が配置したものを外す | やめたくなったとき 🧹 |
+| `make status` | 配置・OS パッケージ・ツールの不足を表示 | ズレてないか見たいとき 👀 |
+| `make tools` / `make outdated` | ツールを入れる / 新しい版があるか見る | `config.toml` を書き換えたとき 🔧 |
+| `make check` | lint とテスト (`make -j check` で並列) | push する前 ✅ |
 
-```sh
-bash scripts/dotfiles.sh setup           # 全部入り: symlink → ツール導入まで一気に 💪
-bash scripts/dotfiles.sh link            # symlink だけ張り直し。何回叩いても OK 🔁
-bash scripts/dotfiles.sh link --dry-run  # 何が起きるか見るだけ (慎重派向け 👀)
-bash scripts/dotfiles.sh unlink          # symlink と .bashrc 追記を全部巻き戻す 🧹
-bash scripts/dotfiles.sh --help          # 使い方 📖
-```
+`make link-dry-run` と `make unlink-dry-run` は、何が変わるかだけを見せてくれる (慎重派向け 👀)
 
 既存の実ファイルは**絶対に上書きしない**ので安心してね 🛡️
 (ぶつかったら何も張らずに止まって、ぶつかったパスを教えてくれる。退避してから再実行すれば OK)
 
-実体は `scripts/lib/` にサブコマンドごとに分かれている (`setup.sh` / `link.sh` / `unlink.sh`)。
+`make` が呼ぶ `scripts/dotfiles.sh` の実体は、`scripts/lib/` にサブコマンドごとに分かれている (`setup.sh` / `link.sh` / `unlink.sh`)。
 `$HOME` に何を置くかは `userhome/.config/mise/conf.d/dotfiles.toml` に書いてあって、`link` は [mise の dotfiles 機能](https://mise.jdx.dev/dotfiles.html) でそれを適用する 🔗
 **mise 2026.12.7 以降**が必要だよ。古いと上げ方を表示して止まる ⬆️
 
@@ -81,7 +82,7 @@ root = "~/path/to/my-overlay/userhome"
 ```sh
 mkdir -p ~/.config/mise/conf.d
 ln -s ~/path/to/my-overlay/userhome/.config/mise/conf.d/overlay.toml ~/.config/mise/conf.d/overlay.toml
-bash scripts/dotfiles.sh link
+make link
 ```
 
 - このリポジトリと同じパスのファイルを overlay が持つと、`link` は何も張らずに止まる 🛑

@@ -11,7 +11,7 @@ fish はログインシェルにはしない。PATH などは bash 側で用意�
 ## 🧱 二段構造
 
 - 個人ファイル `~/.config/fish/config.fish` (実体・dotfiles 管理外) が、共通ファイル `config.common.fish` (symlink) を source する
-- 未作成なら `dotfiles.sh link` が 1 行の雛形を作ってくれる 📝
+- 未作成なら `make link` が 1 行の雛形を作ってくれる 📝
 - ホスト固有の設定は個人ファイル側へ。共通設定を上書きしたいときは `~/.config/fish/overlay.d/*.fish` に置くと、共通設定の**後**に読み込まれる 🎨
 
 ## ⌨️ abbr (見えるエイリアス)
