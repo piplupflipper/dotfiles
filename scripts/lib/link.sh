@@ -2,19 +2,14 @@
 #
 # `dotfiles.sh link` の実体。このリポジトリを $HOME に繋ぐ。
 #
-#   1. userhome/ の構造に沿って $HOME 配下のディレクトリを作る
-#   2. userhome/ の各ファイルへの symlink を張る
-#   3. .bashrc / .zshrc に endotfiles ブロックと、fish に置き換えるブロックを追記する
-#   4. 個人エントリポイント (config.fish / init.lua / .gitconfig) の雛形を作る
-#   5. USERHOME を指していた壊れた symlink を掃除する
+#   1. (Omarchy) Omarchy が置いた nvim / mise / herdr の設定を退避する (退避先は common.sh で定義)
+#   2. `mise dot apply` で symlink、個人エントリポイント、rc の追記を配置する
+#      (何を置くかは userhome/.config/mise/conf.d/dotfiles.toml)
+#   3. mise に移す前の link が残したもの (rc の旧ブロック、壊れた symlink) を掃除する
 #
-# 1 と 2 は overlay (~/.config/endotfiles/overlays に書いた別リポジトリ) の userhome/ にも
-# 同じ規則で行う。overlay がこのリポジトリと同じパスを持つときは、何も張らずに止める。
+# 実ファイルや overlay と同じパスでぶつかると、mise は何も張らずに止まる。
 #
-# Omarchy では 1 の前に、Omarchy が置いた nvim / mise / herdr の設定を退避する
-# (nvim は nvim-omarchy プロファイルへ。退避先は common.sh で定義)。
-#
-# 逆操作は unlink.sh。両者が共有する定義は common.sh にある。
+# 逆操作は unlink.sh。
 #
 
 cmd_link() {
@@ -26,31 +21,76 @@ cmd_link() {
         step "link 開始"
     fi
 
-    # link_dirs / link_files は find のため userhome/ へ cd する。mise を activate した
-    # シェルではこの cd で not trusted が出るため、先に信頼を与える (common.sh 参照)
-    trust_mise_config
-
-    if ! check_overlay_conflicts; then
+    if ! check_clone_path; then
         return 1
     fi
+
+    trust_mise_config
 
     if is_omarchy; then
         stash_omarchy_nvim
         stash_omarchy_files
     fi
 
-    link_dirs
-    link_files
-    link_shell_rc
-    link_entrypoints
+    migrate_overlays_file
 
-    step "壊れたリンクの掃除"
+    step "mise dot apply"
+    if [ "$DRY_RUN" = "1" ]; then
+        # 退避や trust を実際には行っていないので、初回はぶつかって止まることがある
+        mise_dot apply --dry-run || warn "mise dot apply --dry-run が失敗しました (上の退避などが済めば解消することがあります)"
+    else
+        mise_dot apply --yes
+    fi
+
+    step "以前の link が残したものの掃除"
+    strip_legacy_rc_blocks
+    warn_handwritten_fish
     clean_broken_links_all
 
     source_overlay link
-    run_overlay_hooks link
 
     step "完了"
+}
+
+# dotfiles.toml の dotfiles.root は clone 先を固定で書いている。そこに無いと、mise は警告だけ出して
+# symlink を張らずに成功してしまうので、先に止める。
+check_clone_path() {
+    local expected="$HOME/ghq/github.com/piplupflipper/dotfiles"
+    [ -d "$expected/userhome" ] && return 0
+    err "このリポジトリを $expected に置いてください (今の場所: $REPO_ROOT)"
+    return 1
+}
+
+# 旧登録 (common.sh の OVERLAYS_FILE) の overlay を、group の宣言への symlink に置き換える。
+# 一覧は消さずに残し、消してよいことを案内する。
+migrate_overlays_file() {
+    local root src dest="$HOME/$OVERLAY_CONFIG"
+    [ -r "$OVERLAYS_FILE" ] || return 0
+    step "overlay の登録を mise へ移す"
+    while IFS= read -r root <&3; do
+        src="$root/userhome/$OVERLAY_CONFIG"
+        if [ ! -f "$src" ]; then
+            warn "overlay $root に userhome/$OVERLAY_CONFIG が無いため配置しません (overlay を更新してください)"
+        elif [ -e "$dest" ] || [ -L "$dest" ]; then
+            skip "$dest (既存)"
+        else
+            run mkdir -p "$(dirname "$dest")"
+            run ln -s "$src" "$dest"
+            info "symlink: $dest -> $src"
+        fi
+    done 3< <(overlay_roots)
+    info "$OVERLAYS_FILE はもう使いません。overlay が配置されていれば消してください"
+}
+
+# 手で書いた `fish` の行が残っていると、その fish を抜けた後に exec fish でもう一度 fish が
+# 起動する。利用者の記述は書き換えず、消し方を案内する。
+warn_handwritten_fish() {
+    local rc lines
+    for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+        lines=$(grep -nE '^[[:space:]]*(exec[[:space:]]+)?fish[[:space:]]*$' "$rc" 2>/dev/null | cut -d: -f1 | paste -sd, -) || true
+        [ -n "$lines" ] || continue
+        warn "$rc の $lines 行目が fish を起動しています。endotfiles-fish のブロックと重なるので消してください"
+    done
 }
 
 # Omarchy 標準の nvim 設定 (LazyVim) を NVIM_APPNAME=nvim-omarchy の場所へ退避する。
@@ -108,141 +148,4 @@ stash_nvim_dir() {
     fi
     run mv "$src" "$dest"
     info "moved: $src -> $dest"
-}
-
-# overlay と同じパスのファイルがあれば一覧を出して偽を返す (common.sh の overlay 節を参照)
-check_overlay_conflicts() {
-    local conflicts
-    conflicts=$(overlay_conflicts)
-    [ -z "$conflicts" ] && return 0
-    err "overlay とこのリポジトリ (または overlay どうし) が同じパスのファイルを持っています:"
-    printf '%s\n' "$conflicts" | while read -r file; do err "  ~/$file"; done
-    err "  どちらか一方へ寄せてから再実行してください (link は何も張っていません)"
-    return 1
-}
-
-link_dirs() {
-    step "ディレクトリ作成"
-    for_each_userhome link_dirs_from
-}
-
-# userhome/ の構造に基づいて $HOME 配下のディレクトリを作成する。
-# find の -printf は GNU 拡張なので、sed で相対パス化して代用する。
-link_dirs_from() {
-    # link_dirs_from <userhome/ のパス>
-    (cd "$1" && find . -mindepth 1 -type d | sed 's|^./||') | while read -r dir; do
-        [ -d "$HOME/$dir" ] && continue
-        run mkdir -p "$HOME/$dir"
-    done
-}
-
-link_files() {
-    step "シンボリックリンク作成"
-    for_each_userhome link_files_from
-}
-
-link_files_from() {
-    # link_files_from <userhome/ のパス>
-    # 衝突方針:
-    #   - 既に同じリンクが張られている → skip (冪等)
-    #   - 別のリンク先を指している symlink → warn して上書き (USERHOME 内に揃える)
-    #   - 実ファイルがある → err して skip (ユーザー独自設定を絶対に壊さない)
-    local userhome="$1" file target src link_dest
-    userhome_files "$userhome" | while read -r file; do
-        target="$HOME/$file"
-        src="$userhome/$file"
-        if [ -L "$target" ]; then
-            link_dest=$(readlink "$target")
-            if [ "$link_dest" = "$src" ]; then
-                skip "~/$file (既に同じリンク)"
-                continue
-            fi
-            warn "~/$file が別リンク先 ($link_dest) を指しているため上書きします"
-        elif [ -e "$target" ]; then
-            err "~/$file (実ファイルが既存) — symlink 作成を skip します"
-            err "  必要なら ~/$file を退避 (別名にリネーム or 別パスへ移動) してから再実行してください"
-            continue
-        fi
-        run ln -sfn "$src" "$target"
-        info "symlink: ~/$file -> $src"
-    done
-}
-
-link_shell_rc() {
-    step "bashrc/zshrc 設定"
-    # bash 向け (なければ作る)
-    append_rc_blocks "$HOME/.bashrc"
-    # zsh 向け (zsh ユーザーのみ、~/.zshrc が既存の場合だけ)
-    if [ -f "$HOME/.zshrc" ]; then
-        append_rc_blocks "$HOME/.zshrc"
-    fi
-}
-
-append_rc_blocks() {
-    # append_rc_blocks <rc>  (fish のブロックは exec するので必ず後に置く)
-    append_rc_block "$1" "$RC_MARKER_BEGIN" "$RC_MARKER_END" .bashrc.common
-    append_fish_block "$1"
-}
-
-# 手で書いた `fish` の行が残っていると、その fish を抜けた後に exec fish でもう一度 fish が
-# 起動する。利用者の記述は書き換えず、消し方を表示して追記を見送る。
-append_fish_block() {
-    local rc="$1" lines
-    lines=$(grep -nE '^[[:space:]]*(exec[[:space:]]+)?fish[[:space:]]*$' "$rc" 2>/dev/null | cut -d: -f1 | paste -sd, -) || true
-    if [ -n "$lines" ]; then
-        warn "$rc の $lines 行目が fish を起動しているため、exec fish のブロックを追記しません"
-        warn "  その行を消してから link を再実行してください"
-        return
-    fi
-    append_rc_block "$rc" "$RC_FISH_MARKER_BEGIN" "$RC_FISH_MARKER_END" .bashrc.exec-fish
-}
-
-# 追記ブロックは common.sh のマーカーで囲む。
-# unlink.sh はこのマーカー間だけを削除するため、ユーザー独自の記述を壊さない。
-append_rc_block() {
-    # append_rc_block <rc> <開始マーカー> <終了マーカー> <読み込む $HOME 直下のファイル名>
-    local rc="$1" begin="$2" end="$3" file="$4"
-    if grep -qF "$begin" "$rc" 2>/dev/null; then
-        skip "$rc は ~/$file を設定済み"
-        return
-    fi
-    info "~/$file を読むブロックを $rc に追記"
-    if [ "$DRY_RUN" = "1" ]; then
-        info "[dry-run] would append block (5 lines + leading blank) to $rc"
-        return
-    fi
-    {
-        echo ""
-        echo "$begin"
-        echo "if [ -f ~/$file ]; then"
-        echo "    source ~/$file"
-        echo "fi"
-        echo "$end"
-    } >>"$rc"
-}
-
-link_entrypoints() {
-    step "個人エントリポイント生成 (fish / nvim / gitconfig)"
-    # 対象と雛形の内容は common.sh の for_each_entrypoint が持つ (unlink.sh と共有)。
-    for_each_entrypoint create_entrypoint
-}
-
-# 個人エントリポイントを、未作成のときだけ「.common を取り込む 1 行」の雛形として生成する。
-# bashrc/zshrc が source 行を自動追記するのと同じ思想を fish/nvim/git にも揃えたもの。
-# 既存ファイル (実ファイル/symlink いずれも) には一切触れない (ユーザー設定を壊さない / 冪等)。
-create_entrypoint() {
-    # create_entrypoint <target> <content>
-    local target="$1"
-    local content="$2"
-    if [ -e "$target" ] || [ -L "$target" ]; then
-        skip "~/${target#"$HOME/"} (既存のため生成しない)"
-        return
-    fi
-    if [ "$DRY_RUN" = "1" ]; then
-        info "[dry-run] would create ~/${target#"$HOME/"} (1行: $(printf '%s' "$content" | head -n1))"
-        return
-    fi
-    mkdir -p "$(dirname "$target")"
-    printf '%s\n' "$content" >"$target"
-    ok "created: ~/${target#"$HOME/"}"
 }

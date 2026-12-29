@@ -1,0 +1,33 @@
+# $HOME への配置の宣言。`scripts/dotfiles.sh link` が `mise dot apply` で適用する。
+#
+# リポジトリ直下の mise.toml には置かない。mise は、その場で読めた設定に無い symlink を外すので、
+# 別のディレクトリで `mise dot apply` を実行したときに userhome/ の symlink が全部消える
+# (2026-12-30 に mise 2026.12.21 で確認)。ここはどのディレクトリからも読まれる。
+#
+# dotfile group は 2026.10.3 から使える。2026.12.7 より前には、別のディレクトリから
+# apply すると symlink が外れる不具合がある (jdx/mise#16618)。
+min_version = "2026.12.7"
+
+[settings]
+# group の相対パスの起点。clone 先は readme.md の手順で固定している
+dotfiles.root = "~/ghq/github.com/piplupflipper/dotfiles"
+
+# userhome/ の各ファイルを、$HOME の同じパスへ 1 つずつ symlink する。
+# overlay のリポジトリは、自分の userhome/.config/mise/conf.d/overlay.toml で
+# `overlay` という名前の group を宣言する (readme.md の overlay の節)。
+[dotfile_groups.common]
+root = "userhome"
+
+# 個人エントリポイント。共通の設定を読む 1 行だけのファイルを、無いときだけ作る。
+# 作った後はホスト固有の設定を書く場所になり、mise は上書きしない。
+[dotfiles]
+"~/.config/fish/config.fish" = { content = "source ~/.config/fish/config.common.fish\n", create_if_missing = true }
+"~/.config/nvim/init.lua" = { content = "dofile(vim.fn.stdpath(\"config\") .. \"/init.common.lua\")\n", create_if_missing = true }
+"~/.gitconfig" = { content = "[include]\n\tpath = ~/.gitconfig.common\n", create_if_missing = true }
+
+# rc への追記。endotfiles-fish は対話シェルを fish に置き換え、後ろの行は実行されないので、
+# 必ず endotfiles の後に置く。
+"~/.bashrc/endotfiles" = { block = "if [ -f ~/.bashrc.common ]; then\n    source ~/.bashrc.common\nfi" }
+"~/.bashrc/endotfiles-fish" = { block = "if [ -f ~/.bashrc.exec-fish ]; then\n    source ~/.bashrc.exec-fish\nfi" }
+"~/.zshrc/endotfiles" = { block = "if [ -f ~/.bashrc.common ]; then\n    source ~/.bashrc.common\nfi" }
+"~/.zshrc/endotfiles-fish" = { block = "if [ -f ~/.bashrc.exec-fish ]; then\n    source ~/.bashrc.exec-fish\nfi" }

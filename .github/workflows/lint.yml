@@ -48,14 +48,22 @@ jobs:
           chmod +x "$RUNNER_TEMP/taplo"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: |
-          taplo lint userhome/.config/mise/config.toml userhome/.config/herdr/config.toml
-          taplo fmt --check userhome/.config/mise/config.toml userhome/.config/herdr/config.toml
+          taplo lint userhome/.config/mise/config.toml userhome/.config/mise/conf.d/dotfiles.toml userhome/.config/herdr/config.toml
+          taplo fmt --check userhome/.config/mise/config.toml userhome/.config/mise/conf.d/dotfiles.toml userhome/.config/herdr/config.toml
 
   script-test:
     runs-on: ubuntu-24.04
+    env:
+      # userhome/.config/mise/conf.d/dotfiles.toml の min_version 以降
+      MISE_VERSION: "2026.12.21"
+      MISE_SHA256: "43f7f3f2176f0cbf5ff69345604c86d55d6dacf062a73c5a4805b952afe406c0"
     steps:
       - uses: actions/checkout@v4
-      - run: bash tests/scripts/run.sh
+      - run: |
+          curl -fsSL "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-x64" -o "$RUNNER_TEMP/mise"
+          echo "${MISE_SHA256}  $RUNNER_TEMP/mise" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/mise"
+      - run: MISE_BIN="$RUNNER_TEMP/mise" bash tests/scripts/run.sh
 
   windows-script-test:
     runs-on: windows-latest

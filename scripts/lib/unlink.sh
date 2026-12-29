@@ -2,13 +2,10 @@
 #
 # `dotfiles.sh unlink` の実体。link.sh の逆操作。
 #
-#   1. USERHOME (と overlay の userhome/) を指している $HOME 下の symlink を削除する
-#   2. link.sh が生成した個人エントリポイントが雛形のままなら削除する
-#   3. .bashrc / .zshrc から endotfiles マーカーブロックを削除する
-#   4. USERHOME を指していた壊れた symlink を掃除する
-#   5. (Omarchy) link が退避した Omarchy の設定 (nvim-omarchy 等) があれば、戻し方を案内する
-#
-# 削除する対象の定義は common.sh に置き、link.sh と共有している (ずれると消せなくなる)。
+#   1. rc の追記と、雛形のままの個人エントリポイントを外す
+#   2. dotfile group (common と overlay) の symlink を外す
+#   3. mise に移す前の link が残したもの (rc の旧ブロック、壊れた symlink) を掃除する
+#   4. (Omarchy) link が退避した Omarchy の設定 (nvim-omarchy 等) があれば、戻し方を案内する
 #
 
 cmd_unlink() {
@@ -22,14 +19,12 @@ cmd_unlink() {
         step "unlink 開始"
     fi
 
-    unlink_files
-    unlink_entrypoints
-    unlink_shell_rc
+    trust_mise_config
+    unlink_mise_dot
 
-    step "壊れたリンクの掃除"
+    step "以前の link が残したものの掃除"
+    strip_legacy_rc_blocks
     clean_broken_links_all
-
-    run_overlay_hooks unlink
 
     if is_omarchy; then
         hint_restore_omarchy_nvim
@@ -39,86 +34,25 @@ cmd_unlink() {
     step "完了"
 }
 
-unlink_files() {
-    step "シンボリックリンク削除"
-    for_each_userhome unlink_files_from
-}
+# 対象をまとめて unapply すると、追記のあるエントリポイントが 1 つあるだけで全体が止まる。
+# そのため 1 つずつ外し、追記のあるものは残す。
+# overlay は、宣言のファイル自身も group に含まれるので、common より先に外す。
+unlink_mise_dot() {
+    local flag=--yes file
+    [ "$DRY_RUN" = "1" ] && flag=--dry-run
 
-unlink_files_from() {
-    # unlink_files_from <userhome/ のパス>
-    # その userhome/ を指すシンボリックリンクのみ削除する
-    local userhome="$1" file target link_dest
-    userhome_files "$userhome" | while read -r file; do
-        target="$HOME/$file"
-        if [ -L "$target" ]; then
-            link_dest=$(readlink "$target")
-            if [ "$link_dest" = "$userhome/$file" ]; then
-                run rm "$target"
-                info "removed: ~/$file"
-            else
-                skip "~/$file (別リンク先: $link_dest)"
-            fi
-        elif [ -e "$target" ]; then
-            skip "~/$file (シンボリックリンクではない)"
-        fi
+    step "rc の追記と個人エントリポイントの削除"
+    mise_dot unapply "$flag" "$HOME/.bashrc" "$HOME/.zshrc"
+    for file in "${ENTRYPOINTS[@]}"; do
+        [ -e "$file" ] || continue
+        mise_dot unapply "$flag" "$file" 2>/dev/null || skip "$file (雛形から変更されているため保持)"
     done
-}
 
-unlink_entrypoints() {
-    step "個人エントリポイント削除 (link が生成した雛形のみ)"
-    # 対象と雛形の内容は common.sh の for_each_entrypoint が持つ (link.sh と共有)。
-    for_each_entrypoint remove_entrypoint
-}
-
-# link.sh の create_entrypoint が生成した「.common を取り込む 1 行だけ」のファイルは、
-# symlink 削除で参照先を失い fish / nvim が起動時エラーになるため削除する。
-# ユーザーが追記している場合 (雛形と内容不一致) は触れない。
-# (.gitconfig の include.path は存在しないファイルを黙って無視するが、雛形のままなら
-#  他と揃えて削除する)
-remove_entrypoint() {
-    # remove_entrypoint <target> <expected-content>
-    local target="$1"
-    local content="$2"
-    if [ ! -f "$target" ] || [ -L "$target" ]; then
-        skip "~/${target#"$HOME/"} (雛形ファイルなし)"
-        return
+    step "symlink の削除"
+    if [ -e "$HOME/$OVERLAY_CONFIG" ]; then
+        mise_dot unapply "$flag" --group overlay
     fi
-    if [ "$(cat "$target")" = "$content" ]; then
-        run rm "$target"
-        info "removed: ~/${target#"$HOME/"}"
-    else
-        skip "~/${target#"$HOME/"} (雛形から変更されているため保持)"
-    fi
-}
-
-unlink_shell_rc() {
-    step "bashrc/zshrc から endotfiles ブロック削除"
-    # link.sh が追記したマーカー間だけを削除する (ユーザー独自の記述には触れない)
-    local rc tmp
-    for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
-        [ -f "$rc" ] || continue
-        if ! grep -qF -e "$RC_MARKER_BEGIN" -e "$RC_FISH_MARKER_BEGIN" "$rc" 2>/dev/null; then
-            skip "$rc (該当ブロックなし)"
-            continue
-        fi
-        if [ "$DRY_RUN" = "1" ]; then
-            info "[dry-run] would strip endotfiles marker block from $rc"
-            continue
-        fi
-        tmp=$(mktemp)
-        awk -v begin="$RC_MARKER_BEGIN" -v end="$RC_MARKER_END" \
-            -v fish_begin="$RC_FISH_MARKER_BEGIN" -v fish_end="$RC_FISH_MARKER_END" '
-            $0 == begin       { stop = end; next }
-            $0 == fish_begin  { stop = fish_end; next }
-            stop && $0 == stop { stop = ""; next }
-            stop              { next }
-                              { print }
-        ' "$rc" >"$tmp"
-        # 末尾の連続する空行を1つに圧縮
-        sed -i -e :a -e '/^\s*$/{$d;N;ba' -e '}' "$tmp"
-        mv "$tmp" "$rc"
-        info "endotfiles ブロックを削除: $rc"
-    done
+    mise_dot unapply "$flag" --group common
 }
 
 # link の stash_omarchy_nvim が退避した設定は自動では戻さない。

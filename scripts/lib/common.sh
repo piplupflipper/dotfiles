@@ -2,9 +2,9 @@
 #
 # dotfiles.sh の共通部品 (log.sh の次に source される)。
 #
-# link.sh と unlink.sh の両方が参照する定義 — エントリポイントの雛形、rc 追記の
-# マーカー、掃除対象ディレクトリ — は、生成側と削除側でずれると逆操作が成立しなく
-# なる。この手の定義は必ずここ 1 箇所に置き、両者から呼ぶこと。
+# link.sh と unlink.sh の両方が参照する定義は、ずれると逆操作が成立しなくなるので、
+# 必ずここ 1 箇所に置き、両者から呼ぶこと。
+# $HOME に何を配置するかは userhome/.config/mise/conf.d/dotfiles.toml が持つ。
 #
 
 # ========== パス ==========
@@ -98,38 +98,56 @@ run() {
     fi
 }
 
-# ========== 個人エントリポイント ==========
-# 二段構造 (個人ファイル = 実体・dotfiles 管理外 / .common = symlink・共通) の個人側。
-# link.sh が「.common を取り込む 1 行」だけの雛形を生成し、unlink.sh は内容が雛形の
-# ままなら削除する (ユーザーが追記していれば保持)。
-#
-# for_each_entrypoint <fn>  -> 各エントリポイントについて fn <target> <content> を呼ぶ
-for_each_entrypoint() {
-    local fn="$1"
-    "$fn" "$HOME/.config/fish/config.fish" \
-        'source ~/.config/fish/config.common.fish'
-    "$fn" "$HOME/.config/nvim/init.lua" \
-        'dofile(vim.fn.stdpath("config") .. "/init.common.lua")'
-    "$fn" "$HOME/.gitconfig" \
-        "$(printf '[include]\n\tpath = ~/.gitconfig.common')"
+# ========== mise dot ==========
+
+# userhome/ の中で実行すると、$HOME にまだ何も無い初回でも
+# userhome/.config/mise/conf.d/dotfiles.toml が読まれる。
+mise_dot() {
+    if ! command -v mise >/dev/null 2>&1; then
+        err "mise が見つかりません (readme.md のインストール手順を参照)"
+        return 1
+    fi
+    mise -C "$USERHOME" dot "$@"
 }
 
-# ========== rc 追記ブロック ==========
-# link.sh が .bashrc / .zshrc にこのマーカーで囲んだブロックを追記し、unlink.sh は
-# マーカー間だけを削除する (ユーザー独自の記述は壊さない)。
-# 参照するのは link.sh / unlink.sh なので、common.sh 単体では未使用に見える
+# 無いときだけ作る個人エントリポイント。ホスト固有の設定が追記されていることがある。
 # shellcheck disable=SC2034
-RC_MARKER_BEGIN="# >>> endotfiles >>>"
+ENTRYPOINTS=("$HOME/.config/fish/config.fish" "$HOME/.config/nvim/init.lua" "$HOME/.gitconfig")
+
+# overlay の group を宣言するファイル。overlay のリポジトリの userhome/ にも同じ相対パスで置く。
 # shellcheck disable=SC2034
-RC_MARKER_END="# <<< endotfiles <<<"
-# 対話シェルを fish に置き換えるブロック (~/.bashrc.exec-fish を読む)。exec の後ろの行は
-# 実行されないので、上のブロックとは分けて rc の末尾に置く。
-# shellcheck disable=SC2034
-RC_FISH_MARKER_BEGIN="# >>> endotfiles fish >>>"
-# shellcheck disable=SC2034
-RC_FISH_MARKER_END="# <<< endotfiles fish <<<"
+OVERLAY_CONFIG=.config/mise/conf.d/overlay.toml
+
+# ========== rc の旧ブロック ==========
+# mise に移す前の link が .bashrc / .zshrc に追記していたブロック。今は mise が
+# `# >>> mise:endotfiles >>>` のブロックを書くので、二重に読まれないよう取り除く。
+strip_legacy_rc_blocks() {
+    local rc tmp
+    for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+        [ -f "$rc" ] || continue
+        grep -qE '^# >>> endotfiles( fish)? >>>$' "$rc" || continue
+        if [ "$DRY_RUN" = "1" ]; then
+            info "[dry-run] would strip legacy endotfiles blocks from $rc"
+            continue
+        fi
+        tmp=$(mktemp)
+        awk '
+            $0 == "# >>> endotfiles >>>"      { stop = "# <<< endotfiles <<<"; next }
+            $0 == "# >>> endotfiles fish >>>" { stop = "# <<< endotfiles fish <<<"; next }
+            stop && $0 == stop                { stop = ""; next }
+            stop                              { next }
+                                              { print }
+        ' "$rc" >"$tmp"
+        # mv だと権限が mktemp の 600 に変わり、rc が symlink のときに実ファイルへ置き換わる
+        cat "$tmp" >"$rc"
+        rm "$tmp"
+        info "旧 endotfiles ブロックを削除: $rc"
+    done
+}
 
 # ========== 壊れたリンクの掃除 ==========
+# mise は自分が張ったリンクしか外さない。mise に移す前の link が張り、その後に元のファイルが
+# 消えたリンクはここで外す。
 
 # 削除対象は「USERHOME (と overlay の userhome/) 配下を指していた壊れたリンク」のみ。
 # ユーザー独自の壊れたリンク (NFS マウントを外したもの等) は保持する。
@@ -166,30 +184,21 @@ clean_broken_links_all() {
 # userhome/.config/mise/config.toml は $HOME 側では global config (常に信頼される) だが、
 # リポジトリ側では「userhome/ ディレクトリの project config」として mise に発見される。
 # project config は明示的な信頼が要るため、mise を activate したシェルで userhome/ へ
-# cd するだけで "Config files ... are not trusted" が出る (link_dirs / link_files が
-# find のために cd するので setup の途中で 2 回出る)。
+# cd するだけで "Config files ... are not trusted" が出る (mise_dot も userhome/ で実行する)。
 # 信頼はマシンごとの状態なので、clone 先パスを持たない `mise trust` で与える。
 trust_mise_config() {
-    local config="$USERHOME/.config/mise/config.toml"
+    local config
     command -v mise >/dev/null 2>&1 || return 0
-    [ -f "$config" ] || return 0
-    run mise trust --quiet "$config" || warn "mise trust に失敗 (userhome/ へ cd した際に not trusted 警告が出ます)"
+    for config in "$USERHOME/.config/mise/config.toml" "$USERHOME/.config/mise/conf.d/dotfiles.toml"; do
+        run mise trust --quiet "$config" || warn "mise trust に失敗 (userhome/ へ cd した際に not trusted 警告が出ます)"
+    done
 }
 
-# ========== overlay (追加の配置元) ==========
-# 公開リポジトリに置けないファイル (社内固有の設定や skill など) は別のリポジトリに置き、
-# link がこのリポジトリの userhome/ と同じ規則で $HOME へ symlink する。
-# 配置元はホストごとの一覧ファイル (dotfiles 管理外) に 1 行 1 リポジトリで書く。
+# ========== overlay の旧登録 ==========
+# mise に移す前は、overlay のリポジトリを ~/.config/endotfiles/overlays に 1 行 1 つ書いていた。
+# link がこの一覧から OVERLAY_CONFIG への symlink を張り、mise の group へ移す。
 # 空行と # で始まる行は読み飛ばし、先頭の ~/ は $HOME に読み替える。
-#
-# overlay のリポジトリの構成:
-#   userhome/                 このリポジトリの userhome/ と同じく $HOME に symlink される
-#   overlay/<command>.sh      あれば setup / link / unlink の最後に source される (任意)
-#
-# このリポジトリと同じパスのファイルを overlay が持つと、どちらが張られるかが link の順で
-# 決まってしまうため、link は何も張らずに止める。設定を上書きしたいときは読み込み口
-# (fish の overlay.d/、~/.gitconfig.overlay、nvim の lua/overlay/) に別ファイルとして置く。
-OVERLAYS_FILE="${ENDOTFILES_OVERLAYS_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/endotfiles/overlays}"
+OVERLAYS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/endotfiles/overlays"
 
 # overlay_roots -> 一覧に書かれた overlay のリポジトリのパスを 1 行ずつ出力する
 overlay_roots() {
@@ -207,22 +216,6 @@ overlay_roots() {
     done <"$OVERLAYS_FILE"
 }
 
-# for_each_userhome <fn>  -> このリポジトリ、overlay の順に fn <userhome/ のパス> を呼ぶ
-# userhome/ の無い overlay (clone していないホスト等) は warn して飛ばす。
-# fn が標準入力を読んでも一覧を食わないよう、一覧は fd 3 から読む。
-for_each_userhome() {
-    local fn="$1" root
-    "$fn" "$USERHOME"
-    while IFS= read -r root <&3; do
-        if [ ! -d "$root/userhome" ]; then
-            # overlay_conflicts が標準出力を一覧として読むので、警告は標準エラーへ出す
-            warn "overlay $root に userhome/ が無いため飛ばします ($OVERLAYS_FILE)" >&2
-            continue
-        fi
-        "$fn" "$root/userhome"
-    done 3< <(overlay_roots)
-}
-
 # is_managed_link_dest <リンク先>  -> link が張ったリンクの先 (いずれかの userhome/ 配下) なら真
 is_managed_link_dest() {
     local dest="$1" root
@@ -231,29 +224,6 @@ is_managed_link_dest() {
         case "$dest" in "$root/userhome"/*) return 0 ;; esac
     done < <(overlay_roots)
     return 1
-}
-
-# userhome_files <userhome/ のパス>  -> 配下のファイル (ディレクトリ以外) の相対パスを出力する
-userhome_files() {
-    (cd "$1" && find . -mindepth 1 -not -type d | sed 's|^./||')
-}
-
-# overlay_conflicts  -> このリポジトリと overlay (または overlay どうし) が両方持つ相対パスを出力する
-overlay_conflicts() {
-    for_each_userhome userhome_files | sort | uniq -d
-}
-
-# run_overlay_hooks <command>  -> 各 overlay の overlay/<command>.sh を source する
-# overlay からは log.sh のヘルパー、$DRY_RUN / run()、$REPO_ROOT (このリポジトリ) と
-# $OVERLAY_ROOT (その overlay のリポジトリ) が使える。
-run_overlay_hooks() {
-    local name="$1" OVERLAY_ROOT
-    while IFS= read -r OVERLAY_ROOT <&3; do
-        [ -f "$OVERLAY_ROOT/overlay/$name.sh" ] || continue
-        step "overlay の $name ($OVERLAY_ROOT/overlay/$name.sh)"
-        # shellcheck source=/dev/null
-        . "$OVERLAY_ROOT/overlay/$name.sh"
-    done 3< <(overlay_roots)
 }
 
 # ========== 個人 overlay ==========
