@@ -11,20 +11,20 @@ Omarchy は `~/.config/nvim` に LazyVim の設定を実ファイルで置くた
 # scripts の構成
 エントリポイントは `scripts/dotfiles.sh` の 1 本だけ。サブコマンドで責務を分ける。
 - `setup [--system-deps]`: マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) をしてから `link` を呼ぶ。初回用。
-- `link [--dry-run]`: `$HOME` への配置 (symlink / 個人エントリポイント雛形 / rc 追記)。冪等。
+- `link [--dry-run]`: `$HOME` への配置 (symlink / 個人エントリポイント雛形 / rc 追記)。Omarchy の設定を退避してから `mise dot apply` を呼ぶ。冪等。
 - `unlink [--dry-run]`: `link` の逆操作。
 
 公開リポジトリに置けないファイル (社内固有の設定や skill) は別リポジトリに置き、overlay として配置する。
-ホストごとの `~/.config/endotfiles/overlays` に 1 行 1 リポジトリでパスを書くと、`link` がその `userhome/` もこのリポジトリと同じ規則で symlink し、`unlink` が外す。
-overlay の `overlay/{setup,link,unlink}.sh` があれば各コマンドの最後に source する (`$REPO_ROOT` と `$OVERLAY_ROOT` が使える)。
-このリポジトリと overlay が同じパスを持つと `link` は何も張らずに止まる。上書きは読み込み口に別ファイルを置いて行う: fish の `overlay.d/*.fish`、git の `~/.gitconfig.overlay`、nvim の `lua/overlay/init.lua` と `lua/overlay/plugins/`、Claude Code の `~/.claude/rules/*.md`。
-定義は common.sh の overlay 節。
+`$HOME` に何を置くかは `userhome/.config/mise/conf.d/dotfiles.toml` の宣言が持つ (mise の dotfile group。mise 2026.12.7 以降が必須)。
+この宣言をリポジトリ直下の `mise.toml` に移さない。別のディレクトリで `mise dot apply` を実行したときに、`userhome/` の symlink が全部外れる。
+overlay は、自分の `userhome/.config/mise/conf.d/overlay.toml` で `overlay` という名前の group を宣言し、ホストごとにそのファイルを `~/.config/mise/conf.d/overlay.toml` へ symlink して登録する。`link` の後に行う処理は同じファイルの `[bootstrap.hooks]` の `post-dotfiles` に書く。
+実ファイルや overlay と同じパスでぶつかると `link` は何も張らずに止まる。上書きは読み込み口に別ファイルを置いて行う: fish の `overlay.d/*.fish`、git の `~/.gitconfig.overlay`、nvim の `lua/overlay/init.lua` と `lua/overlay/plugins/`、Claude Code の `~/.claude/rules/*.md`。
 
-テストは `bash tests/scripts/run.sh` (OS 判定と Omarchy の nvim 退避。一時 HOME と偽の os-release で動き、実環境には触れない)。CI でも実行する。
+テストは `bash tests/scripts/run.sh` (OS 判定、Omarchy の nvim 退避、配置と overlay。一時 HOME と偽の os-release で動き、実環境には触れない。`MISE_BIN` で使う mise を指定できる)。CI でも実行する。
 `windows/herdr-app/update.cmd` のテストは `tests/windows/run.ps1`。Windows が要るので、手元に無ければ CI の結果で確かめる。
 
 実体は `scripts/lib/{setup,link,unlink}.sh` に分かれ、`dotfiles.sh` が全部 source して `cmd_*` を呼ぶ。
-`link` と `unlink` が共有する定義 (エントリポイントの雛形内容・rc のマーカー・掃除対象ディレクトリ) は、ずれると逆操作が成立しなくなるため必ず `scripts/lib/common.sh` に置き、両者から呼ぶこと。ロガーは `scripts/lib/log.sh`。
+`link` と `unlink` が共有する定義 (Omarchy の退避先・個人エントリポイントの一覧・掃除対象ディレクトリ) は、ずれると逆操作が成立しなくなるため必ず `scripts/lib/common.sh` に置き、両者から呼ぶこと。ロガーは `scripts/lib/log.sh`。
 
 # 独立リポジトリのツール
 `mrreview` と `agentlog` / `gwq-gc` / `claude-profile` / `dap-probe` は GitHub の `piplupflipper/<名前>` (nvim プラグインは `mrreview.nvim`) が正で、このリポジトリにコードを置かない。特定のリポジトリや職場に固有の都合は独立先に入れず、overlay の設定で吸収する (mrreview の `order` と `scopes` は overlay の `lua/overlay/plugins/` の spec が opts として足す)。

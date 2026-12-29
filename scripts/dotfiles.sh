@@ -12,7 +12,7 @@
 #   link   = このリポジトリを $HOME に繋ぐ。何度叩いても同じ結果になる (冪等)。
 #   unlink = link が作ったものだけを撤去する。
 #
-# link / unlink は ~/.config/endotfiles/overlays に書いた別リポジトリ (overlay) の userhome/ も扱う。
+# $HOME に何を置くかは userhome/.config/mise/conf.d/dotfiles.toml が持つ (mise 2026.12.7 以降が必須)。
 #
 # 実体は scripts/lib/ 配下。共有する定義は lib/common.sh に集約してある。
 #
@@ -44,8 +44,8 @@ Commands:
                           実インストールする (Linux は sudo が要る。docker と
                           C toolchain は対象外で warn hint のまま)。
   link [--dry-run]        $HOME に symlink / 個人エントリポイント / rc 追記を配置する。
-                          ~/.config/endotfiles/overlays に書いたリポジトリの userhome/ も
-                          symlink する (同じパスがこのリポジトリと重なると何もせず止まる)。
+                          overlay の group を宣言していれば、その userhome/ も symlink する。
+                          実ファイルや overlay と同じパスでぶつかると、何も張らずに止まる。
   unlink [--dry-run]      link が配置したものを撤去する。
 
 Options:

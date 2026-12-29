@@ -5,11 +5,21 @@
 #
 #   bash tests/scripts/run.sh
 #
+# mise 2026.12.7 以降が要る。PATH のものと別の mise を使うときは MISE_BIN にパスを渡す。
+#
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+
+MISE_BIN=${MISE_BIN:-$(command -v mise || true)}
+if [ ! -x "$MISE_BIN" ]; then
+    echo "mise が見つかりません (MISE_BIN でパスを渡せます)" >&2
+    exit 1
+fi
+mkdir -p "$WORK/bin"
+ln -s "$MISE_BIN" "$WORK/bin/mise"
 
 passed=0
 failed=0
@@ -39,13 +49,16 @@ write_os_release() {
 }
 
 # 一時 HOME を作り、scripts/lib を読み込んだ subshell で "$@" を評価する。
-# mise は PATH から外す (trust_mise_config が実環境の mise を触らないように)。
+# dotfiles.toml は clone 先を固定で書いているので、一時 HOME の同じパスにこのリポジトリを置く。
+# mise の状態 (trust など) も一時 HOME の中に作られる。
 # bash は標準入力がソケットだと -c でも ~/.bashrc を読むので、--norc で一時 HOME の rc を避ける。
 in_sandbox() {
     # in_sandbox <os-release> <home> <script>
     local os_release="$1" home="$2" script="$3"
-    mkdir -p "$home"
-    env -i HOME="$home" PATH=/usr/bin:/bin NO_COLOR=1 OS_RELEASE_FILE="$os_release" \
+    local repo="$home/ghq/github.com/piplupflipper/dotfiles"
+    mkdir -p "$(dirname "$repo")"
+    [ -e "$repo" ] || ln -s "$ROOT" "$repo"
+    env -i HOME="$home" PATH="$WORK/bin:/usr/bin:/bin" NO_COLOR=1 OS_RELEASE_FILE="$os_release" \
         bash --norc -c '
             set -eu
             . "$0/scripts/lib/log.sh"
@@ -54,7 +67,7 @@ in_sandbox() {
             . "$0/scripts/lib/link.sh"
             . "$0/scripts/lib/unlink.sh"
             eval "$1"
-        ' "$ROOT" "$script"
+        ' "$repo" "$script"
 }
 
 # Omarchy が初期配置する設定 (nvim / mise / herdr) を模した一式を作る
@@ -112,9 +125,9 @@ check "退避: herdr の設定が config.toml.omarchy へ移る" \
     grep -q 'omarchy herdr' "$h/.config/herdr/config.toml.omarchy"
 check "退避後: herdr の config.toml が symlink される" test -L "$h/.config/herdr/config.toml"
 check ".bashrc: Omarchy の記述の後ろに endotfiles ブロックが付く" \
-    test "$(head -n1 "$h/.bashrc")" = '# omarchy bashrc' -a "$(grep -c '^# <<< endotfiles <<<$' "$h/.bashrc")" = 1
+    test "$(head -n1 "$h/.bashrc")" = '# omarchy bashrc' -a "$(grep -c '^# <<< mise:endotfiles <<<$' "$h/.bashrc")" = 1
 check ".bashrc: 末尾に fish へ置き換えるブロックが付く" \
-    test "$(tail -n1 "$h/.bashrc")" = '# <<< endotfiles fish <<<'
+    test "$(tail -n1 "$h/.bashrc")" = '# <<< mise:endotfiles-fish <<<'
 cp "$h/.bashrc" "$WORK/bashrc1"
 
 in_sandbox "$omarchy" "$h" 'cmd_link' >"$WORK/link2.log" 2>&1
@@ -136,11 +149,11 @@ h="$WORK/h-rc"
 mkdir -p "$h"
 printf 'echo mine\nfish\n' >"$h/.bashrc"
 echo '# my zshrc' >"$h/.zshrc"
-in_sandbox "$ubuntu" "$h" 'link_shell_rc' >"$WORK/rc.log" 2>&1
-check "手書きの fish の行がある: ブロックを足さず行番号を warn する" \
-    test "$(grep -c 'endotfiles fish' "$h/.bashrc")" = 0 -a -n "$(grep '2 行目が fish を起動' "$WORK/rc.log")"
-check "既存の .zshrc: 末尾に fish へ置き換えるブロックが付く" \
-    test "$(tail -n1 "$h/.zshrc")" = '# <<< endotfiles fish <<<'
+in_sandbox "$ubuntu" "$h" 'cmd_link' >"$WORK/rc.log" 2>&1
+check "手書きの fish の行がある: 行番号を warn し、行は変えない" \
+    test "$(sed -n 2p "$h/.bashrc")" = fish -a -n "$(grep '2 行目が fish を起動' "$WORK/rc.log")"
+check ".zshrc: 末尾に fish へ置き換えるブロックが付く" \
+    test "$(tail -n1 "$h/.zshrc")" = '# <<< mise:endotfiles-fish <<<'
 
 # ========== link: 退避しないケース ==========
 
@@ -176,16 +189,80 @@ in_sandbox "$ubuntu" "$h" 'cmd_link' >/dev/null 2>&1 || true
 check "Ubuntu: 退避しない" \
     test -f "$h/.config/nvim/lazyvim.json" -a ! -e "$h/.config/nvim-omarchy" -a ! -L "$h/.config/mise/config.toml"
 
+# ========== link: mise に移す前の link からの移行 ==========
+
+h="$WORK/h-legacy"
+repo="$h/ghq/github.com/piplupflipper/dotfiles"
+mkdir -p "$h/.local/bin"
+in_sandbox "$ubuntu" "$h" ':'
+ln -s "$repo/userhome/.tmux.conf" "$h/.tmux.conf"
+ln -s "$repo/userhome/.local/bin/no-longer-exists" "$h/.local/bin/stale"
+ln -s "$h/unmounted/file" "$h/.local/bin/mine"
+{
+    printf '# mine\n\n# >>> endotfiles >>>\nif [ -f ~/.bashrc.common ]; then\n    source ~/.bashrc.common\nfi\n# <<< endotfiles <<<\n'
+    printf '\n# >>> endotfiles fish >>>\nif [ -f ~/.bashrc.exec-fish ]; then\n    source ~/.bashrc.exec-fish\nfi\n# <<< endotfiles fish <<<\n'
+} >"$h/.bashrc"
+chmod 640 "$h/.bashrc"
+printf 'source ~/.config/fish/config.common.fish\nset -x HOST_ONLY 1\n' >"$WORK/config.fish"
+mkdir -p "$h/.config/fish"
+cp "$WORK/config.fish" "$h/.config/fish/config.fish"
+in_sandbox "$ubuntu" "$h" 'cmd_link' >"$WORK/legacy.log" 2>&1 || {
+    cat "$WORK/legacy.log" >&2
+    fail "移行: link が成功する"
+}
+check "移行: rc の旧ブロックが消え、元の記述と mise のブロックだけが残る" \
+    test "$(grep -c 'source ~/.bashrc.common' "$h/.bashrc")" = 1 -a "$(head -n1 "$h/.bashrc")" = '# mine'
+check "移行: rc の権限を変えない" test -n "$(find "$h/.bashrc" -perm 640)"
+check "移行: 追記のある config.fish を変えない" cmp -s "$WORK/config.fish" "$h/.config/fish/config.fish"
+check "移行: 元のファイルが消えた古い symlink を外す" test ! -L "$h/.local/bin/stale"
+check "移行: 利用者の壊れた symlink は残す" test -L "$h/.local/bin/mine"
+
+in_sandbox "$ubuntu" "$h" 'cmd_unlink' >"$WORK/legacy-unlink.log" 2>&1
+check "unlink: 追記のある config.fish は残す" cmp -s "$WORK/config.fish" "$h/.config/fish/config.fish"
+check "unlink: 雛形のままの .gitconfig は消す" test ! -e "$h/.gitconfig"
+check "unlink: 追記のあるファイルがあっても symlink を外す" test ! -L "$h/.tmux.conf"
+check "unlink: rc の mise のブロックを外す" test "$(grep -c endotfiles "$h/.bashrc")" = 0
+
+# ========== link: ぶつかったとき ==========
+
+h="$WORK/h-conflict"
+mkdir -p "$h"
+echo mine >"$h/.tmux.conf"
+name="衝突: 実ファイルがあれば link が失敗する"
+if in_sandbox "$ubuntu" "$h" 'cmd_link' >"$WORK/conflict.log" 2>&1; then fail "$name"; else pass "$name"; fi
+check "衝突: ぶつかったパスを表示する" grep -q '\.tmux\.conf' "$WORK/conflict.log"
+check "衝突: 実ファイルを変えず、他も張らない" test "$(cat "$h/.tmux.conf")" = mine -a ! -e "$h/.gitconfig.common"
+
+name="clone 先が違えば link が失敗する"
+h="$WORK/h-path"
+mkdir -p "$h/ghq/github.com/piplupflipper"
+ln -s "$WORK/nowhere" "$h/ghq/github.com/piplupflipper/dotfiles"
+if env -i HOME="$h" PATH="$WORK/bin:/usr/bin:/bin" NO_COLOR=1 bash --norc "$ROOT/scripts/dotfiles.sh" link >/dev/null 2>&1; then
+    fail "$name"
+else
+    pass "$name"
+fi
+
+# ========== link: どのディレクトリから mise を使っても symlink が減らない ==========
+
+h="$WORK/h-cwd"
+in_sandbox "$ubuntu" "$h" 'cmd_link' >/dev/null 2>&1
+for dir in "$h" "$h/ghq/github.com/piplupflipper/dotfiles" /; do
+    (cd "$dir" && env -i HOME="$h" PATH="$WORK/bin:/usr/bin:/bin" mise dot apply --yes) >/dev/null 2>&1
+done
+check "mise dot apply を別のディレクトリで実行しても symlink が残る" \
+    test -L "$h/.tmux.conf" -a -L "$h/.config/mise/conf.d/dotfiles.toml"
+
 # ========== overlay: 別リポジトリの userhome/ を配置する ==========
 
 ov="$WORK/overlay-repo"
-mkdir -p "$ov/userhome/.config/overlay-test" "$ov/overlay"
+mkdir -p "$ov/userhome/.config/overlay-test" "$ov/userhome/.config/mise/conf.d"
 echo 'from overlay' >"$ov/userhome/.config/overlay-test/conf"
 echo 'from overlay' >"$ov/userhome/.gitconfig.overlay"
-# overlay の link フックは $REPO_ROOT と $OVERLAY_ROOT を受け取れる
-echo 'printf "%s\n%s\n" "$REPO_ROOT" "$OVERLAY_ROOT" >"$HOME/hook-link"' >"$ov/overlay/link.sh"
-echo 'touch "$HOME/hook-unlink"' >"$ov/overlay/unlink.sh"
+printf '[dotfile_groups.overlay]\nroot = "%s"\n\n[bootstrap.hooks]\npost-dotfiles = "touch ~/hook-link"\n' \
+    "$ov/userhome" >"$ov/userhome/.config/mise/conf.d/overlay.toml"
 
+# 旧登録の一覧から、宣言への symlink を張る
 h="$WORK/h8"
 mkdir -p "$h/.config/endotfiles"
 printf '# comment\n\n  %s  \n%s\n' "$ov" "$WORK/no-such-overlay" >"$h/.config/endotfiles/overlays"
@@ -196,34 +273,28 @@ in_sandbox "$ubuntu" "$h" 'cmd_link' >"$WORK/link-ov.log" 2>&1 || {
 check "overlay: userhome/ のファイルが symlink される" \
     test "$(readlink "$h/.config/overlay-test/conf")" = "$ov/userhome/.config/overlay-test/conf"
 check "overlay: このリポジトリのファイルも symlink される" test -L "$h/.gitconfig.common"
-check "overlay: 無い overlay は warn して飛ばす" grep -q 'no-such-overlay に userhome/ が無い' "$WORK/link-ov.log"
-check "overlay: link フックに REPO_ROOT と OVERLAY_ROOT が渡る" \
-    test "$(cat "$h/hook-link")" = "$(printf '%s\n%s' "$ROOT" "$ov")"
+check "overlay: 宣言の無い overlay は warn して飛ばす" grep -q 'no-such-overlay に .* が無い' "$WORK/link-ov.log"
+check "overlay: overlay の post-dotfiles hook が実行される" test -f "$h/hook-link"
 
-# overlay のファイルが消えた後の壊れたリンクは掃除の対象になる
-mkdir -p "$ov/userhome/.local/bin"
-echo x >"$ov/userhome/.local/bin/ov-tool"
+# 旧登録の一覧を消した後も配置が続き、overlay から消えたファイルの symlink は外れる
+rm "$h/.config/endotfiles/overlays" "$ov/userhome/.gitconfig.overlay"
 in_sandbox "$ubuntu" "$h" 'cmd_link' >/dev/null 2>&1
-rm "$ov/userhome/.local/bin/ov-tool"
-in_sandbox "$ubuntu" "$h" 'clean_broken_links_all' >/dev/null 2>&1
-check "overlay: overlay を指していた壊れたリンクを掃除する" test ! -L "$h/.local/bin/ov-tool"
+check "overlay: 一覧を消しても配置が残る" test -L "$h/.config/overlay-test/conf"
+check "overlay: 消えたファイルの symlink を外す" test ! -L "$h/.gitconfig.overlay"
 
-in_sandbox "$ubuntu" "$h" 'cmd_unlink' >/dev/null 2>&1
-check "unlink: overlay の symlink を外す" test ! -e "$h/.config/overlay-test/conf" -a ! -L "$h/.config/overlay-test/conf"
-check "unlink: このリポジトリの symlink も外す" test ! -L "$h/.gitconfig.common"
-check "unlink: overlay の unlink フックを呼ぶ" test -f "$h/hook-unlink"
+in_sandbox "$ubuntu" "$h" 'cmd_unlink' >"$WORK/unlink-ov.log" 2>&1
+check "unlink: overlay の symlink を外す" test ! -L "$h/.config/overlay-test/conf" -a ! -L "$h/.config/mise/conf.d/overlay.toml"
+check "unlink: このリポジトリの symlink も外す" test ! -L "$h/.gitconfig.common" -a ! -L "$h/.config/mise/conf.d/dotfiles.toml"
 
 # このリポジトリと同じパスを overlay が持つと、何も張らずに止める
-mkdir -p "$ov/userhome"
 echo dup >"$ov/userhome/.gitconfig.common"
 h="$WORK/h9"
-mkdir -p "$h/.config/endotfiles"
-echo "$ov" >"$h/.config/endotfiles/overlays"
+mkdir -p "$h/.config/mise/conf.d"
+ln -s "$ov/userhome/.config/mise/conf.d/overlay.toml" "$h/.config/mise/conf.d/overlay.toml"
 name="overlay: 同じパスがあれば link が失敗する"
 if in_sandbox "$ubuntu" "$h" 'cmd_link' >"$WORK/link-dup.log" 2>&1; then fail "$name"; else pass "$name"; fi
-check "overlay: ぶつかったパスを表示する" grep -q '~/.gitconfig.common' "$WORK/link-dup.log"
+check "overlay: ぶつかったパスを表示する" grep -q '\.gitconfig\.common' "$WORK/link-dup.log"
 check "overlay: ぶつかったときは何も張らない" test ! -e "$h/.gitconfig.common" -a ! -e "$h/.config/overlay-test/conf"
-rm "$ov/userhome/.gitconfig.common"
 
 # ========== 独立リポジトリの CLI の導入 ==========
 # GitHub の代わりに、ローカルに作ったタグ付きリポジトリから取得する。

@@ -75,7 +75,6 @@ cmd_setup() {
     # 個人 overlay は link より前に置く: link 側の overlay (fisher update 等) が
     # ここで導入したツールに依存できるようにするため。
     source_overlay setup
-    run_overlay_hooks setup
 
     step "dotfiles を $HOME に配置 (link)"
     cmd_link

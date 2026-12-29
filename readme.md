@@ -37,7 +37,7 @@ Omarchy は `~/.config/nvim` に LazyVim の設定を置いているので、`li
   - `~/.config/mise/config.toml` → `~/.config/mise/conf.d/omarchy.toml` (mise が併せて読むので、Omarchy が入れた claude / codex 等はそのまま使える。重複したツールは dotfiles 側の版が勝つ)
   - `~/.config/herdr/config.toml` → `~/.config/herdr/config.toml.omarchy`
 - 退避先が既にあるときは何も動かさない。`unlink` も自動では戻さず、戻すコマンドを表示するだけ
-- `.bashrc` は Omarchy の記述の後ろに endotfiles ブロックが追記される
+- `.bashrc` は Omarchy の記述の後ろに mise の endotfiles ブロックが追記される
 
 2 回目以降 (既に clone 済み) は下の `bash scripts/dotfiles.sh setup` だけで OK 🔁
 
@@ -60,26 +60,34 @@ bash scripts/dotfiles.sh --help          # 使い方 📖
 ```
 
 既存の実ファイルは**絶対に上書きしない**ので安心してね 🛡️
-(ぶつかったら skip して教えてくれる。退避してから再実行すれば OK)
+(ぶつかったら何も張らずに止まって、ぶつかったパスを教えてくれる。退避してから再実行すれば OK)
 
 実体は `scripts/lib/` にサブコマンドごとに分かれている (`setup.sh` / `link.sh` / `unlink.sh`)。
-`link` と `unlink` が共有する定義 (エントリポイントの雛形・rc のマーカー・掃除対象) は
-ずれると逆操作が成立しなくなるので `scripts/lib/common.sh` に集約してある 🔗
+`$HOME` に何を置くかは `userhome/.config/mise/conf.d/dotfiles.toml` に書いてあって、`link` は [mise の dotfiles 機能](https://mise.jdx.dev/dotfiles.html) でそれを適用する 🔗
+**mise 2026.12.7 以降**が必要だよ。古いと上げ方を表示して止まる ⬆️
 
 ### 🧩 公開できない設定を足す (overlay)
 
 職場向けの設定や skill みたいに公開リポジトリに置けないファイルは、別のリポジトリに同じ `userhome/` の形で置いて overlay として重ねられるよ 🥞
-`~/.config/endotfiles/overlays` に 1 行 1 リポジトリでパスを書くと、`link` がその `userhome/` も symlink して、`unlink` が外す。
+overlay 側の `userhome/.config/mise/conf.d/overlay.toml` で、`overlay` という名前の group を宣言してね。
+
+```toml
+[dotfile_groups.overlay]
+root = "~/path/to/my-overlay/userhome"
+```
+
+ホストでは、そのファイルを 1 本だけ symlink してから `link` する。`unlink` は overlay の分も外すよ。
 
 ```sh
-mkdir -p ~/.config/endotfiles
-echo '~/path/to/my-overlay' >> ~/.config/endotfiles/overlays
+mkdir -p ~/.config/mise/conf.d
+ln -s ~/path/to/my-overlay/userhome/.config/mise/conf.d/overlay.toml ~/.config/mise/conf.d/overlay.toml
 bash scripts/dotfiles.sh link
 ```
 
 - このリポジトリと同じパスのファイルを overlay が持つと、`link` は何も張らずに止まる 🛑
 - 設定を上書きしたいときは読み込み口に別ファイルを置く: fish の `~/.config/fish/overlay.d/*.fish`、git の `~/.gitconfig.overlay`、nvim の `lua/overlay/init.lua` と `lua/overlay/plugins/`、Claude Code の `~/.claude/rules/*.md`
-- overlay の `overlay/{setup,link,unlink}.sh` があれば、各コマンドの最後に実行される
+- `link` の後に実行したい処理は、`overlay.toml` の `[bootstrap.hooks]` に `post-dotfiles` で書く
+- 以前の `~/.config/endotfiles/overlays` に登録したホストでは、`link` がこの symlink を自動で張る
 
 ## 🎓 チュートリアル
 
