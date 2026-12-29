@@ -21,6 +21,12 @@ fi
 mkdir -p "$WORK/bin"
 ln -s "$MISE_BIN" "$WORK/bin/mise"
 
+# mise は親ディレクトリの .config/mise も読む。リポジトリを $HOME の下に clone したホストで
+# 実際の ~/.config/mise を読まないよう、テストには一時ディレクトリへのコピーを使う。
+REPO="$WORK/repo"
+mkdir -p "$REPO"
+cp -R "$ROOT/scripts" "$ROOT/userhome" "$REPO/"
+
 passed=0
 failed=0
 
@@ -57,7 +63,7 @@ in_sandbox() {
     local os_release="$1" home="$2" script="$3"
     local repo="$home/ghq/github.com/piplupflipper/dotfiles"
     mkdir -p "$(dirname "$repo")"
-    [ -e "$repo" ] || ln -s "$ROOT" "$repo"
+    [ -e "$repo" ] || ln -s "$REPO" "$repo"
     env -i HOME="$home" PATH="$WORK/bin:/usr/bin:/bin" NO_COLOR=1 OS_RELEASE_FILE="$os_release" \
         bash --norc -c '
             set -eu
@@ -237,7 +243,7 @@ name="clone 先が違えば link が失敗する"
 h="$WORK/h-path"
 mkdir -p "$h/ghq/github.com/piplupflipper"
 ln -s "$WORK/nowhere" "$h/ghq/github.com/piplupflipper/dotfiles"
-if env -i HOME="$h" PATH="$WORK/bin:/usr/bin:/bin" NO_COLOR=1 bash --norc "$ROOT/scripts/dotfiles.sh" link >/dev/null 2>&1; then
+if env -i HOME="$h" PATH="$WORK/bin:/usr/bin:/bin" NO_COLOR=1 bash --norc "$REPO/scripts/dotfiles.sh" link >/dev/null 2>&1; then
     fail "$name"
 else
     pass "$name"
@@ -296,31 +302,24 @@ if in_sandbox "$ubuntu" "$h" 'cmd_link' >"$WORK/link-dup.log" 2>&1; then fail "$
 check "overlay: ぶつかったパスを表示する" grep -q '\.gitconfig\.common' "$WORK/link-dup.log"
 check "overlay: ぶつかったときは何も張らない" test ! -e "$h/.gitconfig.common" -a ! -e "$h/.config/overlay-test/conf"
 
-# ========== 独立リポジトリの CLI の導入 ==========
-# GitHub の代わりに、ローカルに作ったタグ付きリポジトリから取得する。
+# ========== setup: OS パッケージの宣言 ==========
 
-h="$WORK/home-tools"
-src="$WORK/tools-src"
-mkdir -p "$src/demo.git" "$h/.local/bin"
-printf '#!/bin/sh\necho v1\n' >"$src/demo.git/demo"
-git -C "$src/demo.git" init -q
-git -C "$src/demo.git" add demo
-git -C "$src/demo.git" -c user.name=t -c user.email=t@example.com commit -q -m init
-git -C "$src/demo.git" tag v1
-# link 由来の symlink が残っている状態を再現する
-symlink_target="$WORK/repo-demo"
-printf 'repo\n' >"$symlink_target"
-ln -s "$symlink_target" "$h/.local/bin/demo"
-in_sandbox "$ubuntu" "$h" "STANDALONE_TOOLS_URL_BASE='$src'; install_standalone_tool demo v1" >/dev/null 2>&1
-check "standalone: 導入先が実ファイルになる" test -f "$h/.local/bin/demo" -a ! -L "$h/.local/bin/demo"
-check "standalone: 実行できる" test "$("$h/.local/bin/demo")" = v1
-check "standalone: 古い symlink の先へ書き込まない" test "$(cat "$symlink_target")" = repo
-check "standalone: タグを記録する" test "$(cat "$h/.local/share/endotfiles/tools/demo")" = v1
-out="$(in_sandbox "$ubuntu" "$h" "install_standalone_tool demo v1" 2>&1)"
-check "standalone: 同じタグなら入れ直さない" grep -q '済み' <<<"$out"
-out="$(in_sandbox "$ubuntu" "$h" "STANDALONE_TOOLS_URL_BASE='$WORK/none'; install_standalone_tool demo v2" 2>&1 || true)"
-check "standalone: 取得に失敗しても既存を残す" test -x "$h/.local/bin/demo"
-check "standalone: 失敗を warn で伝える" grep -q 'install に失敗' <<<"$out"
+name="packages.toml を mise が読める"
+if in_sandbox "$ubuntu" "$WORK/h0" 'trust_mise_config; mise_packages status' >"$WORK/packages.log" 2>&1; then pass "$name"; else fail "$name"; fi
+check "packages.toml: パッケージマネージャごとの名前に読み替える" \
+    grep -qE '^(apt +(fd-find|postgresql-client)|pacman +postgresql-libs|brew +libpq) ' "$WORK/packages.log"
+
+# ========== setup: 以前の setup が入れたものの掃除 ==========
+
+h="$WORK/h-tools"
+share="$h/.local/share"
+mkdir -p "$share/vscode-js-debug/js-debug/src" "$share/endotfiles/tools"
+touch "$share/vscode-js-debug/js-debug/src/dapDebugServer.js" "$share/vscode-js-debug/mine"
+echo v0.1.0 >"$share/endotfiles/tools/agentlog"
+in_sandbox "$ubuntu" "$h" 'clean_legacy_tools' >/dev/null 2>&1
+check "掃除: 以前の js-debug を消し、隣の利用者のファイルは残す" \
+    test ! -e "$share/vscode-js-debug/js-debug" -a -f "$share/vscode-js-debug/mine"
+check "掃除: 空になったタグの記録を消す" test ! -e "$share/endotfiles"
 
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

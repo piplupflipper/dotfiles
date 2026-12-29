@@ -17,7 +17,7 @@ piplupflipper の dotfiles だよ。Linux (Ubuntu / Omarchy) と macOS に対応
 command -v mise >/dev/null 2>&1 || curl -fsSL https://mise.run | sh
 # mise.run 直後は現在シェルに PATH が乗らないので通す
 export PATH="$HOME/.local/bin:$PATH"
-# clone → setup (apt / pacman 依存 → mise ツール → symlink まで一気に)
+# clone → setup (apt / pacman 依存 → symlink → mise ツールまで一気に)
 git clone https://github.com/piplupflipper/dotfiles.git \
   ~/ghq/github.com/piplupflipper/dotfiles \
   && bash ~/ghq/github.com/piplupflipper/dotfiles/scripts/dotfiles.sh setup --system-deps
@@ -47,12 +47,12 @@ Omarchy は `~/.config/nvim` に LazyVim の設定を置いているので、`li
 
 | サブコマンド | なに | いつ |
 |---|---|---|
-| `setup [--system-deps]` | マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) のあと `link` まで実行 | 新しいマシンの初回 💪 |
+| `setup [--system-deps]` | OS パッケージ確認 → `link` → mise ツール導入まで一気に実行 | 新しいマシンの初回 💪 |
 | `link [--dry-run]` | `$HOME` に symlink / 個人エントリポイント / rc 追記を配置 (冪等) | ファイルを追加したとき 🔁 |
 | `unlink [--dry-run]` | `link` が配置したものを撤去 | やめたくなったとき 🧹 |
 
 ```sh
-bash scripts/dotfiles.sh setup           # 全部入り: ツール導入 → symlink まで一気に 💪
+bash scripts/dotfiles.sh setup           # 全部入り: symlink → ツール導入まで一気に 💪
 bash scripts/dotfiles.sh link            # symlink だけ張り直し。何回叩いても OK 🔁
 bash scripts/dotfiles.sh link --dry-run  # 何が起きるか見るだけ (慎重派向け 👀)
 bash scripts/dotfiles.sh unlink          # symlink と .bashrc 追記を全部巻き戻す 🧹

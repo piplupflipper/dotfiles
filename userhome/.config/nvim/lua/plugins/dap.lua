@@ -1,13 +1,13 @@
 -- Debug Adapter Protocol: nvim-dap + nvim-dap-view (UI) + nvim-dap-virtual-text
--- adapter バイナリは scripts/dotfiles.sh setup で導入する方針 (mason は使わない)。
+-- adapter バイナリは mise (~/.config/mise/config.toml) で導入する方針 (mason は使わない)。
 --
 -- バイナリ/インタプリタ解決は LSP と同じ lsp.resolver に寄せる (ハードコードしない):
 --   Python interpreter = resolver.python_venv() (uv workspace はメンバーから root .venv へ到達)
---   debugpy-adapter    = uv tool の隔離バイナリを PATH 解決 (各 venv に debugpy 不要)
+--   debugpy-adapter    = mise が入れた隔離バイナリを PATH 解決 (各 venv に debugpy 不要)
 --   node               = プロジェクトの .node-version を mise で明示解決 (mise は idiomatic
 --                        file を既定で読まず global latest を返すため。無ければ PATH の node)
 --   tsx                = resolver 経由 (project node_modules → PATH(mise shim)) → 無ければ notify
---   js-debug entry     = setup 導入物を存在確認し、不在は notify
+--   js-debug entry     = mise 導入物を存在確認し、不在は notify
 --
 -- 依存プラグイン (dap-view / dap-virtual-text) は dependencies に inline で定義する。
 -- 別 spec として登録すると lazy-load トリガを持たない関係で eager load され、
@@ -87,9 +87,9 @@ end
 -- vscode-js-debug の dapDebugServer.js。存在しなければ notify して nil を返す。
 local function js_debug_entry()
     local resolver = require("lsp.resolver")
-    local p = vim.fn.expand("~/.local/share/vscode-js-debug/js-debug/src/dapDebugServer.js")
+    local p = vim.fn.expand("~/.local/share/mise/installs/github-microsoft-vscode-js-debug/latest/src/dapDebugServer.js")
     if vim.fn.filereadable(p) == 1 then return p end
-    resolver.notify_missing("vscode-js-debug", "dotfiles.sh setup (install_dap_adapters)")
+    resolver.notify_missing("vscode-js-debug", "mise install")
     return nil
 end
 
@@ -189,11 +189,11 @@ end
 
 local function setup_python(dap)
     local resolver = require("lsp.resolver")
-    -- adapter は uv tool の隔離 debugpy-adapter を使う (各 venv に debugpy 不要)。
+    -- adapter は mise が入れた隔離 debugpy-adapter を使う (各 venv に debugpy 不要)。
     -- debuggee の interpreter は launch config の `python` = python_path() で明示する。
     dap.adapters.python = {
         type = "executable",
-        command = resolver.resolve("debugpy-adapter", nil, "uv tool install debugpy") or "debugpy-adapter",
+        command = resolver.resolve("debugpy-adapter", nil, "mise install") or "debugpy-adapter",
     }
     -- VSCode の launch.json は type="debugpy" を使う。nvim-dap は
     -- .vscode/launch.json を自動で configurations に取り込むが、adapter は type 名で

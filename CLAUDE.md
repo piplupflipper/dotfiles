@@ -3,14 +3,14 @@ dotfiles管理用のリポジトリ
 
 # 対応環境
 Linux (Ubuntu / Omarchy) と macOS に対応。Linux はこの 2 つ以外 (素の Arch や Debian 等) を想定せず、`detect_os` で止める。
-パッケージマネージャは Ubuntu=apt、Omarchy=pacman、macOS=Homebrew を前提とする (`$OS_KIND` は `ubuntu | omarchy | mac`)。既定では `dotfiles.sh setup` の `ensure_preinstalled_*` が存在確認のみ行う (sudo なし)。`--system-deps` を付けた時だけ `install_system_deps_*` が不足パッケージを実インストールする (Linux は sudo、mac は brew)。docker (daemon/グループ設定が環境依存) と mac の C toolchain (Xcode CLT は GUI が要る) は `--system-deps` でも対象外で warn hint のまま。Linux の build-essential / base-devel は対象に含む (mise の cargo ビルドに必須)。
+パッケージマネージャは Ubuntu=apt、Omarchy=pacman、macOS=Homebrew を前提とする (`$OS_KIND` は `ubuntu | omarchy | mac`)。OS パッケージの一覧は `userhome/.config/mise/conf.d/packages.toml` (mise の `[bootstrap.packages]`) に置く。既定では `dotfiles.sh setup` が不足を表示するだけ (sudo なし)。`--system-deps` を付けた時だけ不足を実インストールする (Linux は sudo、mac は brew)。docker (daemon/グループ設定が環境依存) と mac の C toolchain (Xcode CLT は GUI が要る) は一覧に載せず、`setup.sh` が存在だけを確かめる。
 
 Omarchy は `~/.config/nvim` に LazyVim の設定を実ファイルで置くため、`link` は先に `stash_omarchy_nvim` でそれを `nvim-omarchy` (config/data/state/cache) へ退避し、dotfiles の nvim 設定を優先させる。退避した設定は `nvim-omarchy` コマンド (`NVIM_APPNAME`) で開ける。同様に Omarchy が置いた mise の config.toml は `conf.d/omarchy.toml` へ (claude 等を残して併用)、herdr の config.toml は `config.toml.omarchy` へ退避する (対象は common.sh の `for_each_omarchy_file`)。`unlink` は自動で戻さず、戻すコマンドを案内するだけ。
 ランタイムと開発ツールは mise で統一管理。
 
 # scripts の構成
 エントリポイントは `scripts/dotfiles.sh` の 1 本だけ。サブコマンドで責務を分ける。
-- `setup [--system-deps]`: マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter) をしてから `link` を呼ぶ。初回用。
+- `setup [--system-deps]`: OS パッケージを確認し、`link` で `$HOME` に配置してから、`mise install` でツールを入れる。初回用。
 - `link [--dry-run]`: `$HOME` への配置 (symlink / 個人エントリポイント雛形 / rc 追記)。Omarchy の設定を退避してから `mise dot apply` を呼ぶ。冪等。
 - `unlink [--dry-run]`: `link` の逆操作。
 
@@ -28,8 +28,8 @@ overlay は、自分の `userhome/.config/mise/conf.d/overlay.toml` で `overlay
 
 # 独立リポジトリのツール
 `mrreview` と `agentlog` / `gwq-gc` / `claude-profile` / `dap-probe` は GitHub の `piplupflipper/<名前>` (nvim プラグインは `mrreview.nvim`) が正で、このリポジトリにコードを置かない。特定のリポジトリや職場に固有の都合は独立先に入れず、overlay の設定で吸収する (mrreview の `order` と `scopes` は overlay の `lua/overlay/plugins/` の spec が opts として足す)。
-CLI は `setup` がタグ固定で `~/.local/bin` へ入れる (`scripts/lib/setup.sh` の `STANDALONE_TOOLS`)。プラグインは lazy.nvim が `lazy-lock.json` のコミットで入れる。
-keifu-wt は `piplupflipper/keifu` (trasta298/keifu の fork) の `keifu-wt` ブランチを `setup` が cargo で入れる。
+CLI は mise がタグ固定で入れ (`userhome/.config/mise/config.toml` の `http:`)、`postinstall` で `~/.local/bin` に symlink を張る。agentlog は Claude Code と Codex の hook が `~/.local/bin/agentlog` の絶対パスで呼ぶので、このパスを変えない。プラグインは lazy.nvim が `lazy-lock.json` のコミットで入れる。
+keifu-wt は `piplupflipper/keifu` (trasta298/keifu の fork) の `keifu-wt` ブランチを、mise が commit 固定で cargo から入れる。
 
 # 想定する用途
 WSL 上の Windows Terminal から接続する Linux サーバと、ローカル開発機の macOS、Omarchy のデスクトップ機。

@@ -774,7 +774,7 @@
             "args": ["dap", "--client-addr=${clientAddr}"],
             "cwd": "${fileDirname}",
           },
-          // debugpy のアダプター（uv tool install debugpy などで PATH に入れる）を標準入出力で起動する。
+          // debugpy のアダプター（mise の pipx:debugpy で PATH に入れる）を標準入出力で起動する。
           // .vscode/launch.json の type の debugpy もこのアダプターで引く（aliases）。
           // 構成が connect を持てば、アダプターを起動せずに、python -m debugpy --listen で待つプロセスへ直に繋ぐ（connectFrom）
           "python": {
@@ -790,7 +790,7 @@
           "pwa-node": {
             "transport": "serverPort",
             "command": "node",
-            "args": ["${userHome}/.local/share/vscode-js-debug/js-debug/src/dapDebugServer.js", "${port}", "127.0.0.1"],
+            "args": ["${userHome}/.local/share/mise/installs/github-microsoft-vscode-js-debug/latest/src/dapDebugServer.js", "${port}", "127.0.0.1"],
             "aliases": ["pwa-chrome"],
           },
         },

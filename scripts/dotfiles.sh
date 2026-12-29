@@ -2,13 +2,13 @@
 #
 # endotfiles の唯一のエントリポイント。
 #
-#   bash scripts/dotfiles.sh setup  [--system-deps]   マシン側を整える → そのまま link
+#   bash scripts/dotfiles.sh setup  [--system-deps]   マシン側を整える (link も行う)
 #   bash scripts/dotfiles.sh link   [--dry-run]       $HOME への配置 (symlink 等)
 #   bash scripts/dotfiles.sh unlink [--dry-run]       link の逆操作
 #
 # 責務の分け方:
-#   setup  = そのマシンに要るものを入れる (OS パッケージ確認 / mise ツール / DAP adapter)。
-#            初回だけ。最後に link を呼ぶので、新規マシンはこれ 1 つで済む。
+#   setup  = そのマシンに要るものを入れる (OS パッケージ確認 / mise ツール)。
+#            初回だけ。途中で link を呼ぶので、新規マシンはこれ 1 つで済む。
 #   link   = このリポジトリを $HOME に繋ぐ。何度叩いても同じ結果になる (冪等)。
 #   unlink = link が作ったものだけを撤去する。
 #
@@ -38,11 +38,11 @@ usage() {
 Usage: dotfiles.sh <command> [options]
 
 Commands:
-  setup [--system-deps]   マシン側の準備 (OS パッケージ確認 → mise ツール → DAP adapter)
-                          をしてから link を実行する。新規マシンはこれ 1 つでよい。
+  setup [--system-deps]   OS パッケージを確認し、link を実行してから mise のツールを
+                          入れる。新規マシンはこれ 1 つでよい。
                           --system-deps を付けると、不足する apt/pacman/brew パッケージも
-                          実インストールする (Linux は sudo が要る。docker と
-                          C toolchain は対象外で warn hint のまま)。
+                          実インストールする (Linux は sudo が要る。docker と macOS の
+                          C toolchain は対象外で、無ければ入れ方を表示する)。
   link [--dry-run]        $HOME に symlink / 個人エントリポイント / rc 追記を配置する。
                           overlay の group を宣言していれば、その userhome/ も symlink する。
                           実ファイルや overlay と同じパスでぶつかると、何も張らずに止まる。
