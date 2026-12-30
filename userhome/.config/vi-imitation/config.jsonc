@@ -354,6 +354,8 @@
     // Python の変更が触れた関数を、層の外側から順に止める場所の一覧にする（piplupflipper/layertrace-vi。2026-12-18 に足した）。
     // :LayerTrace diff [基準] と :LayerTrace file で一覧を作り、:LayerTrace break でブレークポイントを置き、:LayerTrace clear で置いた分を消す。
     // :LayerTrace scratch は、カーソルの関数を呼ぶ pytest の雛形を作る。一覧の中では x で外す、b で置く、c で消す、s で雛形
+    // :LayerTrace deps は、カーソルの FastAPI の route の依存 (Depends) を、解決される順の一覧にする。
+    // :LayerTrace debug [基準] は、シナリオと差分が触れたテストの一覧を出し、選んだ 1 つをデバッガで始める (下の dap の adapters の python を使う)
     "LayerTrace": { "command": "layertrace.trace" },
   },
 
