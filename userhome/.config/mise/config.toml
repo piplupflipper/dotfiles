@@ -43,7 +43,7 @@ go = "1.26.3"
 # ~/.local/bin/agentlog の絶対パスで呼ぶ。shim と違い、信頼していない mise.toml のある
 # ディレクトリでも動く
 "http:agentlog" = { version = "v0.1.0", url = "https://raw.githubusercontent.com/piplupflipper/agentlog/{{ version }}/agentlog", bin = "agentlog", postinstall = "mkdir -p ~/.local/bin && ln -sfn \"$MISE_TOOL_INSTALL_PATH/agentlog\" ~/.local/bin/agentlog" }
-"http:gwq-gc" = { version = "v0.1.0", url = "https://raw.githubusercontent.com/piplupflipper/gwq-gc/{{ version }}/gwq-gc", bin = "gwq-gc", postinstall = "mkdir -p ~/.local/bin && ln -sfn \"$MISE_TOOL_INSTALL_PATH/gwq-gc\" ~/.local/bin/gwq-gc" }
+"http:gwq-gc" = { version = "v0.2.0", url = "https://raw.githubusercontent.com/piplupflipper/gwq-gc/{{ version }}/gwq-gc", bin = "gwq-gc", postinstall = "mkdir -p ~/.local/bin && ln -sfn \"$MISE_TOOL_INSTALL_PATH/gwq-gc\" ~/.local/bin/gwq-gc" }
 "http:claude-profile" = { version = "v0.1.0", url = "https://raw.githubusercontent.com/piplupflipper/claude-profile/{{ version }}/claude-profile", bin = "claude-profile", postinstall = "mkdir -p ~/.local/bin && ln -sfn \"$MISE_TOOL_INSTALL_PATH/claude-profile\" ~/.local/bin/claude-profile" }
 "http:dap-probe" = { version = "v0.1.0", url = "https://raw.githubusercontent.com/piplupflipper/dap-probe/{{ version }}/dap-probe", bin = "dap-probe", postinstall = "mkdir -p ~/.local/bin && ln -sfn \"$MISE_TOOL_INSTALL_PATH/dap-probe\" ~/.local/bin/dap-probe" }
 mc = "RELEASE.2025-08-13T08-35-41Z"
